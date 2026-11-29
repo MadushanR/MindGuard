@@ -9,6 +9,7 @@ COPY packages/fixtures/package.json packages/fixtures/package.json
 COPY packages/voice-core/package.json packages/voice-core/package.json
 RUN --mount=type=cache,target=/root/.npm npm ci --workspace @mindguard/mobile --include-workspace-root=false
 COPY . .
+ARG EXPO_PUBLIC_MINDGUARD_LOCAL_DEMO=false
 RUN npm run export:web -w @mindguard/mobile
 
 FROM nginx:stable-alpine

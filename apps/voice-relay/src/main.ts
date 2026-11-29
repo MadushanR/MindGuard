@@ -15,19 +15,20 @@ import {
   processVoiceTurn,
 } from "@mindguard/voice-core";
 import { CognitoVoiceAccess, processingDisclosure, type Principal } from "./access.js";
+import { LocalDemo } from "./local-demo.js";
 import { OpenAIConversationAdapter } from "./realtime.js";
 import { loadApprovedPolicy } from "./policy.js";
 import { DynamoSecurityStore, SecurityApplication, SecurityError, securityRouter } from "./security.js";
 
 @Module({})
 class VoiceRelayModule {}
+const demo = process.env.MINDGUARD_LOCAL_DEMO === "true"
+  ? new LocalDemo(process.env.MINDGUARD_LOCAL_DEMO_FILE ?? "/app/demo-data/account.json") : undefined;
 const required = [
   "OPENAI_API_KEY",
   "OPENAI_REALTIME_MODEL",
   "OPENAI_TRANSCRIPTION_MODEL",
-  "COGNITO_ISSUER",
-  "COGNITO_CLIENT_ID",
-  "VOICE_TABLE",
+  ...(demo ? [] : ["COGNITO_ISSUER", "COGNITO_CLIENT_ID", "VOICE_TABLE"]),
   "VOICE_POLICY_FILE",
   "ALLOWED_ORIGINS",
 ];
@@ -35,7 +36,7 @@ const missing = required.filter((k) => !process.env[k]);
 const origins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:8081").split(
   ",",
 );
-let access: CognitoVoiceAccess | undefined,
+let access: CognitoVoiceAccess | LocalDemo | undefined = demo,
   policy: ConversationSafetyPolicy | undefined;
 if (!missing.length) {
   if (process.env.VOICE_POLICY_APPROVED !== "true")
@@ -43,7 +44,7 @@ if (!missing.length) {
   else {
     try {
       policy = loadApprovedPolicy(process.env.VOICE_POLICY_FILE!);
-      access = new CognitoVoiceAccess(
+      access ??= new CognitoVoiceAccess(
         process.env.COGNITO_ISSUER!,
         process.env.COGNITO_CLIENT_ID!,
         process.env.VOICE_TABLE!,
@@ -66,6 +67,24 @@ app.enableCors({
   allowedHeaders: ["Authorization", "Content-Type"],
 });
 app.use(express.json({ limit: "40kb" }));
+if (demo) {
+  const demoOrigins = new Set(origins);
+  const demoHosts = new Set(["localhost", "127.0.0.1"]);
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!demoHosts.has(req.hostname) || (req.headers.origin && !demoOrigins.has(req.headers.origin)))
+      return res.status(403).json({ code: "DEMO_ORIGIN_REQUIRED" });
+    next();
+  });
+  const demoIdentity = express.Router();
+  demoIdentity.post("/sign-in", (req, res) => {
+    try {
+      res.set("Cache-Control", "no-store").json(demo.signIn(req.body?.email, req.body?.password));
+    } catch {
+      res.status(401).json({ code: "VOICE_SIGN_IN_FAILED" });
+    }
+  });
+  app.use("/api/local-demo", demoIdentity);
+}
 const api = express.Router();
 type AuthRequest = Request & { principal?: Principal };
 const auth = (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -286,9 +305,9 @@ api.post("/sessions/:id/text", async (req: AuthRequest, res, next) => {
   }
 });
 app.use("/api/voice", api);
-if (process.env.COGNITO_ISSUER && process.env.COGNITO_CLIENT_ID && process.env.VOICE_TABLE) {
-  const securityAccess = access ?? new CognitoVoiceAccess(process.env.COGNITO_ISSUER, process.env.COGNITO_CLIENT_ID, process.env.VOICE_TABLE);
-  const security = new SecurityApplication(new DynamoSecurityStore(process.env.VOICE_TABLE));
+if (access) {
+  const securityAccess = access;
+  const security = new SecurityApplication(demo ?? new DynamoSecurityStore(process.env.VOICE_TABLE!));
   app.use("/api/security", securityRouter(security, async token => {
     try {
       const p = await securityAccess.authenticate(token, true);
@@ -301,7 +320,7 @@ if (process.env.COGNITO_ISSUER && process.env.COGNITO_CLIENT_ID && process.env.V
     }
   }, async (operation, token) => { await securityAccess.cognito(operation, token); }, owner => {
     for (const s of sessions.values()) if (s.principal.owner === owner) { s.session.stop(); s.shutdown?.(); }
-  }, process.env.SECURITY_ACCOUNT_DELETION_ENABLED === "true"));
+  }, !demo && process.env.SECURITY_ACCOUNT_DELETION_ENABLED === "true"));
 } else app.use("/api/security", (_req: Request, res: Response) => res.status(503).json({ code: "SERVICE_NOT_CONFIGURED" }));
 app.use((error: Error, _req: Request, res: Response, _next: NextFunction) =>
   res

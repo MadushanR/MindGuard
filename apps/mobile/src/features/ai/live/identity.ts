@@ -1,3 +1,5 @@
+import { localDemo, voiceRelayUrl } from "./config";
+
 export interface VoiceIdentity {
   token: string;
   expiresAt: number;
@@ -58,4 +60,41 @@ export class CognitoVoiceIdentity implements VoiceIdentityPort {
   async signOut(token: string) {
     await this.call("GlobalSignOut", { AccessToken: token });
   }
+}
+
+interface AccountIdentityPort extends VoiceIdentityPort {
+  signUp(email: string, password: string, name?: string): Promise<void>;
+  recover(email: string): Promise<void>;
+  resetPassword(email: string, code: string, password: string): Promise<void>;
+}
+
+class LocalDemoIdentity implements AccountIdentityPort {
+  async signIn(email: string, password: string) {
+    const response = await fetch(voiceRelayUrl() + "/api/local-demo/sign-in", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error("VOICE_SIGN_IN_FAILED");
+    const { token, expiresIn } = await response.json();
+    return { token, expiresAt: Date.now() + expiresIn * 1000 };
+  }
+
+  async signOut(token: string) {
+    await fetch(voiceRelayUrl() + "/api/security/logout", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(15000),
+    });
+  }
+
+  async signUp() { throw new Error("DEMO_OPERATION_UNAVAILABLE"); }
+  async confirm() { throw new Error("DEMO_OPERATION_UNAVAILABLE"); }
+  async recover() { throw new Error("DEMO_OPERATION_UNAVAILABLE"); }
+  async resetPassword() { throw new Error("DEMO_OPERATION_UNAVAILABLE"); }
+}
+
+export function createVoiceIdentity(): AccountIdentityPort {
+  return localDemo ? new LocalDemoIdentity() : new CognitoVoiceIdentity();
 }

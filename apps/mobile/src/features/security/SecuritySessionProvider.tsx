@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type PropsWithChildren } from "react";
 import type { AccountShare, SecuritySnapshot } from "@mindguard/contracts";
-import { CognitoVoiceIdentity, type VoiceIdentity } from "../ai/live/identity";
+import { createVoiceIdentity, type VoiceIdentity } from "../ai/live/identity";
 import { voiceRelayUrl } from "../ai/live/config";
 
 export class SecurityRequestError extends Error {
@@ -34,7 +34,7 @@ class SessionMemory {
 }
 const applicationSession = new SessionMemory();
 function useSession(memory: SessionMemory) {
-  const adapter = useRef(new CognitoVoiceIdentity());
+  const adapter = useRef(createVoiceIdentity());
   const { current, revision, pendingLogout, invalidators } = memory;
   const { identity, snapshot, busy, error } = useSyncExternalStore(memory.subscribe, memory.get, memory.get);
   const setSnapshot = useCallback((value: SecuritySnapshot | null | ((previous: SecuritySnapshot | null) => SecuritySnapshot | null)) => {

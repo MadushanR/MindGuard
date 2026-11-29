@@ -259,7 +259,7 @@ fs.mkdirSync(out, { recursive: true });
       await page.getByLabel("Message Zen", { exact: true }).inputValue(),
       "A draft while resizing.",
     );
-    await sidebar.getByRole("button", { name: "For you", exact: true }).click();
+    await sidebar.getByRole("button", { name: "For You", exact: true }).click();
     await b("All for you").waitFor();
     const resources = page.getByRole("button", { name: /^Explore / });
     const firstCard = await resources.nth(0).boundingBox();
@@ -285,7 +285,7 @@ fs.mkdirSync(out, { recursive: true });
     await page.keyboard.press("Escape");
     await desktopDialog.waitFor({ state: "hidden" });
     await sidebar
-      .getByRole("button", { name: "Talk with Zen", exact: true })
+      .getByRole("button", { name: "Talk", exact: true })
       .click();
     await page.getByLabel("Message Zen", { exact: true }).waitFor();
     await page.screenshot({ path: path.join(out, "desktop-chat.png") });
@@ -293,7 +293,7 @@ fs.mkdirSync(out, { recursive: true });
     await b("Create account").waitFor();
     await page.screenshot({ path: path.join(out, "desktop-welcome.png") });
     checks.push(
-      "Desktop sidebar navigation, two-column resources, dialogs and resize draft preservation work",
+      "Desktop top navigation, two-column resources, dialogs and resize draft preservation work",
     );
     const routes = [
       "/",

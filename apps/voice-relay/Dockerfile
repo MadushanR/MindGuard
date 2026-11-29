@@ -22,6 +22,7 @@ COPY --from=build /app/packages/voice-core/dist ./packages/voice-core/dist
 COPY --from=build /app/apps/voice-relay/package.json ./apps/voice-relay/package.json
 COPY --from=build /app/apps/voice-relay/dist ./apps/voice-relay/dist
 COPY apps/voice-relay/local-aws.config apps/voice-relay/read-local-credentials.cjs ./apps/voice-relay/
+RUN mkdir /app/demo-data && chown node:node /app/demo-data
 USER node
 EXPOSE 3001
 CMD ["node", "apps/voice-relay/dist/main.js"]

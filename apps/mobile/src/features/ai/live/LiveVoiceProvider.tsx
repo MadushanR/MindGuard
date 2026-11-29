@@ -4,7 +4,7 @@ import { usePathname } from "expo-router";
 import { useAI } from "../AIProvider";
 import { VoiceAudio } from "./VoiceAudio";
 import { VoiceSessionController, type TextHandoff, type VoiceUpdate } from "./VoiceSessionController";
-import { CognitoVoiceIdentity, type VoiceIdentity, type VoiceIdentityPort } from "./identity";
+import { createVoiceIdentity, type VoiceIdentity, type VoiceIdentityPort } from "./identity";
 import { voiceRelayUrl } from "./config";
 import { useSecuritySessionOptional } from "../../security/SecuritySessionProvider";
 
@@ -15,7 +15,7 @@ function useVoiceProduct(identityPort?: VoiceIdentityPort) {
   const path = usePathname();
   const previousPath = useRef(path);
   const access = useRef<VoiceIdentity | null>(null);
-  const auth = useRef(identityPort ?? new CognitoVoiceIdentity());
+  const auth = useRef(identityPort ?? createVoiceIdentity());
   const revision = useRef(0);
   const handoffRevision = useRef(0);
   const controller = useRef<VoiceSessionController | null>(null);

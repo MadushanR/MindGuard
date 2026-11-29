@@ -4,6 +4,8 @@ import * as Linking from "expo-linking";
 import { wellnessResources } from "@mindguard/fixtures";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import type { ScreenId } from "@mindguard/contracts";
+import Svg, { Path } from "react-native-svg";
+import { useBrowserLayout } from "../../shared/responsive";
 import { Page } from "../../shared/Page";
 import {
   Button,
@@ -16,7 +18,7 @@ import {
   MenuRow,
   Notice,
   Toggle,
-  ZenOrb,
+
 } from "../../shared/ui";
 import { styles, useTheme } from "../../shared/theme";
 import { destination, route } from "../../shared/navigation";
@@ -66,32 +68,29 @@ function Summary() {
   );
 }
 export function HomeScreen() {
+  const { desktop } = useBrowserLayout();
+  const { colors } = useTheme();
   return (
-    <Page>
-      <Intro
-        eyebrow="YOUR SPACE TO REFLECT"
-        title="Hello there."
-        description="Take a moment for yourself today."
-      />
-      <ZenOrb />
-      <Copy kind="heading">How are you feeling?</Copy>
-      <Copy kind="muted">
-        Talk with Zen, reflect on your day, or explore your wellness patterns.
-      </Copy>
-      <Button
-        label="Start text conversation"
-        icon="chat"
-        kind="primary"
-        onPress={() => go(6)}
-      />
-      <Button
-        label="Start voice conversation"
-        icon="mic"
-        onPress={() => go(7)}
-      />
+    <Page wide>
+      <Copy kind="title">How are you feeling?</Copy>
+      <View style={{ backgroundColor: colors.sage, borderRadius: 24, padding: desktop ? 36 : 20, gap: 14, overflow: "hidden" }}>
+        <Copy kind="title">Talk with Zen</Copy>
+        <Copy>A calm, supportive space to talk through your thoughts, feelings, and stress.</Copy>
+        <View pointerEvents="none" accessible={false} style={desktop ? { position: "absolute", right: 0, bottom: 5, width: "43%" } : {}}>
+          <Svg width="100%" height={desktop ? 120 : 65} viewBox="0 0 400 100" preserveAspectRatio="none">
+            {Array.from({ length: 18 }, (_, i) => <Path key={i} d={`M-5 65 C50 ${95-i},65 ${28+i},110 55 S160 ${85+i},195 ${42-i} S245 ${8+i},285 ${57+i} S345 ${82-i},405 ${15+i}`} fill="none" stroke={colors.teal} strokeOpacity={0.3} strokeWidth={1} />)}
+          </Svg>
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          <Button label="Start voice" icon="mic" kind="primary" onPress={() => go(7)} />
+          <Button label="Open chat" icon="chat" onPress={() => go(6)} />
+        </View>
+      </View>
+      <View style={{ flexDirection: desktop ? "row" : "column", gap: 14 }}>
+        <View style={desktop && { flex: 1 }}><Card><MenuRow label="Wellness trends" description="Explore your wellness patterns over time." icon="trend" onPress={() => go(9)} /></Card></View>
+        <View style={desktop && { flex: 1 }}><Card><MenuRow label="For you" description="Personalized activities and wellness tools." icon="spark" onPress={() => go(21)} /></Card></View>
+      </View>
       <Link id={22} label="Conversation history" />
-      <Summary />
-      <Link id={9} label="View wellness trends" />
     </Page>
   );
 }

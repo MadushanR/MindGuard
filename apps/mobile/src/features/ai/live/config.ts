@@ -1,6 +1,10 @@
 import { Platform } from "react-native";
 
+export const localDemo = process.env.EXPO_PUBLIC_MINDGUARD_LOCAL_DEMO === "true" && Platform.OS === "web";
+
 export function voiceRelayUrl() {
+  if (localDemo)
+    return window.location.origin;
   const value = process.env.EXPO_PUBLIC_VOICE_RELAY_URL || (Platform.OS === "web" ?
     (__DEV__ ? "http://localhost:3001" : window.location.origin) : "");
   if (!value) throw new Error("VOICE_RELAY_NOT_CONFIGURED");

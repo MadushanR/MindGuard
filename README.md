@@ -75,6 +75,25 @@ Live native voice requires a custom native build because it includes a raw-audio
 
 Run the following repository commands from the root; use `cd ../..` to return there from `apps/mobile`.
 
+## LocalDemo on Windows
+
+Start Docker Desktop with Linux containers and run this from the repository root:
+
+```powershell
+.\scripts\start-mindguard.ps1 -LocalDemo
+```
+
+Open **http://localhost:8082** and sign in with **demo@mindguard.invalid** and
+**MindGuardDemo!2026**. This is a synthetic, loopback-only demo account. Consent
+and daily usage persist in a dedicated Docker volume across restarts. LocalDemo
+uses a separate web port so browser data is separate from the AWS-backed demo.
+Chat and microphone voice still require the relay's OpenAI settings, internet
+access and the approved policy. Use the AWS-backed launch for real accounts,
+email verification, recovery, account deletion and sharing between accounts.
+
+To stop the demo, run `.\scripts\voice-local.ps1 -Action Down -LocalDemo`.
+The Docker volume is kept for the next run.
+
 ## Repository structure
 
 ```text

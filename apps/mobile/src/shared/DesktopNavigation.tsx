@@ -1,90 +1,26 @@
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { route } from "./navigation";
-import { createThemedStyles, useTheme } from "./theme";
-import { Copy, Icon, MenuRow } from "./ui";
+import { useTheme } from "./theme";
+import { Icon } from "./ui";
 
-const groups = [
-  {
-    title: "YOUR SPACE",
-    items: [
-      [5, "Home", "home"],
-      [21, "For you", "spark"],
-      [9, "Trends", "trend"],
-    ],
-  },
-  {
-    title: "CONVERSATIONS",
-    items: [
-      [6, "Talk with Zen", "chat"],
-      [7, "Voice conversation", "mic"],
-      [22, "Saved conversations", "book"],
-      [24, "Remembered details", "leaf"],
-    ],
-  },
-  {
-    title: "YOUR CHOICES",
-    items: [
-      [8, "Voice tone settings", "volume"],
-      [23, "Conversation preferences", "settings"],
-    ],
-  },
-] as const;
-
-export function DesktopNavigation({ path }: { path: string }) {
-  const { mode, colors, styles } = useTheme();
-  const local = navigationStyles[mode];
-  return (
-    <View
-      role="navigation"
-      accessibilityLabel="Main navigation"
-      testID="desktop-navigation"
-      style={local.sidebar}
-    >
-      <View style={local.brand}>
-        <Icon name="leaf" size={28} />
-        <Text style={[styles.heading, { letterSpacing: -0.6 }]}>MindGuard</Text>
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 30 }}>
-        {groups.map((group) => (
-          <View key={group.title} style={{ gap: 10 }}>
-            <Copy kind="eyebrow">{group.title}</Copy>
-            {group.items.map(([id, label, icon]) => (
-              <View
-                key={id}
-                style={[
-                  local.item,
-                  path === route(id) && { backgroundColor: colors.sage },
-                ]}
-              >
-                <MenuRow
-                  label={label}
-                  icon={icon}
-                  selected={path === route(id)}
-                  onPress={() => router.navigate(route(id))}
-                />
-              </View>
-            ))}
-          </View>
-        ))}
-      </ScrollView>
-    </View>
-  );
+const tabs = [[5,"Home","home"],[6,"Talk","chat"],[9,"Trends","trend"],[21,"For You","spark"]] as const;
+const desktopTabs = [...tabs, [12, "Trusted Contacts", "user"]] as const;
+export function PrimaryNavigation({ path, desktop = false }: { path: string; desktop?: boolean }) {
+  const { colors } = useTheme();
+  return <View role="navigation" accessibilityLabel="Main navigation" testID={desktop ? "desktop-navigation" : "mobile-navigation"}
+    style={{ flexDirection: "row", justifyContent: "space-around", backgroundColor: colors.card,
+      borderTopWidth: desktop ? 0 : 1, borderColor: colors.line, paddingVertical: 4 }}>
+    {(desktop ? desktopTabs : tabs).map(([id,label,icon]) => {
+      const selected = path === route(id) || (id === 6 && path === "/voice");
+      return <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }}
+        onPress={() => router.navigate(route(id))}
+        style={{ flexDirection: desktop ? "row" : "column", alignItems: "center", justifyContent: "center",
+          minHeight: 48, paddingHorizontal: desktop ? 13 : 10, gap: 4, borderRadius: desktop ? 0 : 16,
+          borderBottomWidth: desktop && selected ? 3 : 0, borderColor: colors.teal,
+          backgroundColor: !desktop && selected ? colors.sage : colors.card }}>
+        <Icon name={icon} /><Text style={{ color: colors.ink, fontWeight: selected ? "700" : "500", fontSize: desktop ? 15 : 12 }}>{label}</Text>
+      </Pressable>;
+    })}
+  </View>;
 }
-
-const navigationStyles = createThemedStyles(({ colors }) => StyleSheet.create({
-  sidebar: {
-    width: 240,
-    borderRightWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-  },
-  brand: {
-    minHeight: 88,
-    paddingHorizontal: 24,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  item: { borderRadius: 14, paddingHorizontal: 12 },
-}));
