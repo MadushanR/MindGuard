@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { router, usePathname } from "expo-router";
+import { Link, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   SafeAreaView,
@@ -31,7 +31,7 @@ import {
   type IconName,
 } from "./ui";
 import { ObservationCard } from "../features/ai/ObservationCard";
-import { DesktopNavigation } from "./DesktopNavigation";
+import { PrimaryNavigation } from "./DesktopNavigation";
 import { useBrowserLayout } from "./responsive";
 import { useWellness } from "../features/wellness/state";
 import { useSharedInformation } from "../features/security";
@@ -103,11 +103,11 @@ export function AppShell({ children }: PropsWithChildren) {
       ]}
     >
       <Icon name={icon} size={19} />
-      <Text
+      {(!showBrand || !showNavigation) && <Text
         style={[shell.headerLabel, desktop && { fontSize: 12, lineHeight: 20 }]}
       >
         {label}
-      </Text>
+      </Text>}
     </Pressable>
   );
   return (
@@ -121,7 +121,6 @@ export function AppShell({ children }: PropsWithChildren) {
         ]}
         edges={["top", "bottom"]}
       >
-        {desktop && showNavigation ? <DesktopNavigation path={path} /> : null}
         <KeyboardAvoidingView
           style={{ flex: 1, minWidth: 0 }}
           behavior={
@@ -137,28 +136,23 @@ export function AppShell({ children }: PropsWithChildren) {
             <View
               style={{
                 flex: 1,
+                minWidth: desktop ? 130 : 0,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
               }}
             >
-              {desktop && showNavigation ? (
-                <>
-                  {headerButton("Back", "back", back)}
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Copy kind="caption">
-                      {destinations.find((d) => d.route === path)?.title ??
-                        "MindGuard"}
-                    </Copy>
-                  </View>
-                </>
-              ) : showBrand ? (
-                <>
-                  <View style={shell.brand}>
-                    <Icon name="leaf" color={colors["brand-mark"]} size={19} />
-                  </View>
-                  <Text numberOfLines={1} style={shell.brandText}>MindGuard</Text>
-                </>
+              {showBrand || (desktop && showNavigation) ? (
+                <Link href={browser && !signedIn ? "/" : "/home"} asChild>
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel="MindGuard home"
+                    style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 8 }}
+                  >
+                    <Icon name="waveMark" size={32} />
+                    <Text numberOfLines={1} style={shell.brandText}>MindGuard</Text>
+                  </Pressable>
+                </Link>
               ) : (
                 <>
                   {headerButton("Back", "back", back)}
@@ -168,10 +162,11 @@ export function AppShell({ children }: PropsWithChildren) {
                 </>
               )}
             </View>
+            {desktop && showNavigation ? <PrimaryNavigation path={path} desktop /> : null}
             {!webResources
               ? headerButton(
                   desktop ? "Support Resources" : "Resources",
-                  "book",
+                  "support",
                   () => router.push(route(11)),
                   browser ? "Support Resources" : "Resources",
                 )
@@ -239,36 +234,7 @@ export function AppShell({ children }: PropsWithChildren) {
               {/* Keep Expo's navigator mounted while an account cache loads. */}
               <View style={{ flex: 1, minHeight: 0, display: showPage ? "flex" : "none" }}>{children}</View>
               {showPage && !desktop && showNavigation && !focused ? (
-                <View style={shell.nav}>
-                  {(
-                    [
-                      [5, "home", "Home"],
-                      [21, "spark", "For you"],
-                      [9, "trend", "Trends"],
-                    ] as const
-                  ).map(([id, icon, label]) => (
-                    <Pressable
-                      key={id}
-                      accessibilityRole="button"
-                      accessibilityLabel={label}
-                      accessibilityState={{ selected: path === route(id) }}
-                      onPress={() => router.navigate(route(id))}
-                      style={shell.navItem}
-                    >
-                      <View
-                        style={[
-                          shell.navIcon,
-                          path === route(id) && {
-                            backgroundColor: colors["nav-active"],
-                          },
-                        ]}
-                      >
-                        <Icon name={icon} />
-                      </View>
-                      <Text style={shell.headerLabel}>{label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <PrimaryNavigation path={path} />
               ) : null}
           {review && showReview ? (
             <Dialog
@@ -425,6 +391,7 @@ const shellStyles = createThemedStyles(({ colors, styles }) => StyleSheet.create
     alignItems: "center",
   },
   desktopHeader: {
+    flexWrap: "wrap",
     minHeight: 88,
     paddingHorizontal: 32,
     gap: 18,

@@ -6,6 +6,7 @@ import { Page } from "../../../shared/Page";
 import { Button, Card, Copy, Dialog, Field, Notice, ZenOrb } from "../../../shared/ui";
 import { route } from "../../../shared/navigation";
 import { styles } from "../../../shared/theme";
+import { ZenReply } from "../ZenReply";
 import { LiveAccountForm } from "./LiveAccountForm";
 import { useLiveVoice } from "./LiveVoiceProvider";
 
@@ -39,6 +40,7 @@ export function LiveChatScreen() {
       <Copy kind="caption">Live chat · MindGuard does not save this conversation to history.</Copy>
       <View style={styles.row}>
         <Button label="Voice" icon="mic" kind="text" onPress={() => router.push(route(7))} />
+        {voice.signedIn ? <Button label="Conversation history" kind="text" onPress={() => router.push(route(22))} /> : null}
         {Platform.OS !== "web" ? (
           <Button label="Demo chat" kind="text" onPress={() => router.push({ pathname: "/chat", params: { mode: "demo" } })} />
         ) : null}
@@ -189,7 +191,7 @@ function ChatConversation({ requestChat, signOut }: Pick<ReturnType<typeof useLi
 
   return (
     <>
-      {!exchanges.length ? <Card soft><Copy>{chatContent.introduction}</Copy></Card> : null}
+      {!exchanges.length ? <ZenReply>{chatContent.introduction}</ZenReply> : null}
       <View style={styles.row}>
         <Button label="New chat" kind="text" onPress={reset} />
         {allowed ? <Button label="Revoke text permission" kind="text" disabled={checking} onPress={() => void changeConsent(false)} /> : null}
@@ -207,7 +209,7 @@ function ChatConversation({ requestChat, signOut }: Pick<ReturnType<typeof useLi
       {exchanges.map((exchange, index) => (
         <View key={index} style={styles.stack}>
           <Card><Copy kind="eyebrow">You</Copy><Copy>{exchange.question}</Copy></Card>
-          <Card soft><Copy kind="eyebrow">Zen</Copy><Copy>{exchange.reply}</Copy></Card>
+          <ZenReply>{exchange.reply}</ZenReply>
         </View>
       ))}
       {resources ? (

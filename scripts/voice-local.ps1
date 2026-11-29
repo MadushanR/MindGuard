@@ -3,7 +3,8 @@ param(
     [ValidateSet('Check', 'Up', 'Down')]
     [string]$Action = 'Check',
     [string]$Profile = 'mindguard',
-    [switch]$RelayOnly
+    [switch]$RelayOnly,
+    [switch]$LocalDemo
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +13,10 @@ $composeFile = Join-Path $projectRoot 'compose.voice-local.yaml'
 $environmentFile = Join-Path $projectRoot 'apps/voice-relay/.env'
 $dockerCommand = Get-Command docker -ErrorAction Stop
 $composeArguments = @('compose', '--project-directory', $projectRoot, '-f', $composeFile)
+if ($LocalDemo) {
+    if ($RelayOnly) { throw 'LocalDemo requires the demo web frontend.' }
+    $composeArguments += @('-f', (Join-Path $projectRoot 'compose.voice-demo.yaml'))
+}
 $runtimeDirectory = Join-Path $projectRoot 'artifacts/voice-runtime'
 $runtimeCredentials = Join-Path $runtimeDirectory 'credentials.json'
 $refreshStop = Join-Path $runtimeDirectory 'stop'
@@ -19,6 +24,7 @@ $refreshStop = Join-Path $runtimeDirectory 'stop'
 if ($Action -eq 'Down') {
     & $dockerCommand.Source @composeArguments down
     if ($LASTEXITCODE -ne 0) { throw 'Docker shutdown failed.' }
+    if ($LocalDemo) { return }
     [IO.Directory]::CreateDirectory($runtimeDirectory) | Out-Null
     [IO.File]::WriteAllText($refreshStop, 'stop')
     if (Test-Path -LiteralPath $runtimeCredentials) { Remove-Item -LiteralPath $runtimeCredentials }
@@ -37,13 +43,19 @@ if ($Action -eq 'Check') {
 }
 
 & $dockerCommand.Source info --format '{{.OSType}}'
-if ($LASTEXITCODE -ne 0) { throw 'Start Docker Desktop with Linux containers before continuing.' }
+if ($LASTEXITCODE -ne 0) { throw 'Unable to access the Docker Linux engine. Check that Docker Desktop is running and that this terminal can access it.' }
 # Finish potentially long builds before obtaining short-lived AWS credentials.
 $buildServices = @('voice-relay')
 if (!$RelayOnly) { $buildServices += 'web' }
 foreach ($buildService in $buildServices) {
     & $dockerCommand.Source @composeArguments build $buildService
     if ($LASTEXITCODE -ne 0) { throw 'Docker image build failed.' }
+}
+if ($LocalDemo) {
+    & $dockerCommand.Source @composeArguments up --no-build --detach --force-recreate
+    if ($LASTEXITCODE -ne 0) { throw 'LocalDemo startup failed.' }
+    Write-Output 'LocalDemo started at http://localhost:8082.'
+    return
 }
 $awsCommand = Get-Command aws -ErrorAction SilentlyContinue
 $awsExecutable = if ($awsCommand) { $awsCommand.Source } else { 'C:\Program Files\Amazon\AWSCLIV2\aws.exe' }

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Page } from "../../../shared/Page";
 import { Button, Card, Copy, Field, Notice } from "../../../shared/ui";
 import { useLiveVoice } from "./LiveVoiceProvider";
+import { localDemo } from "./config";
 import { voiceErrorCopy } from "./copy";
 
 type Conversation = "chat" | "voice";
@@ -63,6 +64,7 @@ export function LiveAccountForm({ conversation }: { conversation: Conversation }
     <Card>
       <Copy kind="heading">{confirming ? "Confirm your email" : "Sign in to MindGuard"}</Copy>
       <Copy>{confirming ? "Enter the confirmation code sent to your email." : "One account gives you access to live chat and voice."}</Copy>
+      {localDemo && <Notice>Local demo. Sign in with demo@mindguard.invalid and password MindGuardDemo!2026.</Notice>}
       <Field label="Email address" value={email} onChangeText={setEmail} editable={!disabled} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" />
       {confirming ? (
         <Field label="Email confirmation code" value={code} onChangeText={setCode} editable={!disabled} keyboardType="number-pad" autoComplete="one-time-code" />
@@ -73,7 +75,7 @@ export function LiveAccountForm({ conversation }: { conversation: Conversation }
       <Button label={confirming ? "Confirm email" : "Sign in"} kind="primary" disabled={disabled || !email.trim() || !(confirming ? code.trim() : password)} onPress={() => void submit()} />
       {confirming ? (
         <Button label="Back to sign in" kind="text" disabled={disabled} onPress={() => showConfirmation(false)} />
-      ) : (
+      ) : !localDemo && (
         <>
           <Button label="I have a confirmation code" kind="text" disabled={disabled} onPress={() => showConfirmation(true)} />
           <Button label="Forgot password?" kind="text" disabled={disabled} onPress={() => router.push("/account-recovery")} />

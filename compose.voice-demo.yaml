@@ -1,0 +1,21 @@
+name: mindguard-voice-demo
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:8082:80"
+    build:
+      args:
+        EXPO_PUBLIC_MINDGUARD_LOCAL_DEMO: "true"
+  voice-relay:
+    ports: !reset []
+    environment:
+      MINDGUARD_LOCAL_DEMO: "true"
+      ALLOWED_ORIGINS: http://localhost:8082,http://127.0.0.1:8082
+    volumes: !override
+      - demo-data:/app/demo-data
+      - type: bind
+        source: ./apps/voice-relay/policy.approved.json
+        target: /app/policy/voice-policy.json
+        read_only: true
+volumes:
+  demo-data:

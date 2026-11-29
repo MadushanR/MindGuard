@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { Page } from "../../../shared/Page";
 import { Button, Card, Copy, Field, Notice } from "../../../shared/ui";
 import { route } from "../../../shared/navigation";
+import { ZenReply } from "../ZenReply";
 import { useLiveVoice } from "./LiveVoiceProvider";
 import { voiceErrorCopy } from "./copy";
 
@@ -15,9 +16,12 @@ export function VoiceTextScreen() {
       <Copy kind="eyebrow">Continue with Zen</Copy>
       <Copy kind="title">A little space for your words.</Copy>
       <Notice>This text handoff is temporary. Only the last few completed turns are kept in memory. Nothing here is saved to history.</Notice>
-      {voice.handoff?.messages.map((message, index) => (
-        <Card key={`${index}-${message.role}`} soft={message.role === "assistant"}>
-          <Copy kind="caption">{message.role === "user" ? "You" : "Zen"}</Copy>
+      <Button label="Conversation history" kind="text" onPress={() => router.push(route(22))} />
+      {voice.handoff?.messages.map((message, index) => message.role === "assistant" ? (
+        <ZenReply key={`${index}-${message.role}`}>{message.content}</ZenReply>
+      ) : (
+        <Card key={`${index}-${message.role}`}>
+          <Copy kind="caption">You</Copy>
           <Copy>{message.content}</Copy>
         </Card>
       ))}

@@ -19,7 +19,7 @@ const base = process.env.MINDGUARD_URL || 'http://localhost:8081';
   };
   try {
     await page.goto(base + '/home');
-    await text('Hello there.');
+    await text('How are you feeling?');
     await b('Trends').click();
     for (const label of ['Last week', 'This week', 'Chat', 'Voice tone', 'All']) await b(label).click();
     await text('No observations available');
