@@ -1,0 +1,66 @@
+{
+  "type": "object",
+  "required": ["generator", "source", "timeBase", "scenarios"],
+  "properties": {
+    "generator": {
+      "type": "object",
+      "required": ["script", "version", "seed"],
+      "properties": {
+        "script": { "type": "string", "minLength": 1 },
+        "version": { "type": "number", "minimum": 1 },
+        "seed": { "type": "number" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["id", "label", "synthetic"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "synthetic": { "enum": [true] }
+      }
+    },
+    "timeBase": { "type": "string", "minLength": 1 },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/scenario" }
+    }
+  },
+  "$defs": {
+    "scenario": {
+      "type": "object",
+      "required": ["id", "title", "purpose", "jira", "sourceState", "evaluatedAtOffsetMinutes", "expect", "samples"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "purpose": { "type": "string", "minLength": 1 },
+        "jira": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "sourceState": { "enum": ["connected", "disconnected", "paused"] },
+        "evaluatedAtOffsetMinutes": { "type": "number" },
+        "expect": {
+          "type": "object",
+          "required": ["accepted", "flagged", "rejected"],
+          "properties": {
+            "accepted": { "type": "number", "minimum": 0 },
+            "flagged": { "type": "number", "minimum": 0 },
+            "rejected": { "type": "number", "minimum": 0 }
+          }
+        },
+        "samples": { "type": "array", "items": { "$ref": "#/$defs/sample" } }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "required": ["id", "metric", "unit", "value", "offsetMinutes", "quality"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "metric": { "type": "string", "minLength": 1 },
+        "unit": { "type": "string", "minLength": 1 },
+        "value": { "type": "number" },
+        "offsetMinutes": { "type": "number" },
+        "quality": { "enum": ["good", "low"] }
+      }
+    }
+  }
+}

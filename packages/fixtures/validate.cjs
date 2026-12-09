@@ -9,6 +9,7 @@ const names = [
   "screen-copy",
   "wellness/wearable",
   "wellness/resources",
+  "wellness/samples",
 ];
 const schemas = {
   chat: require("./schemas/chat.schema.json"),
@@ -21,7 +22,9 @@ const schemas = {
   "screen-copy": require("./schemas/screen-copy.schema.json"),
   "wellness/wearable": require("./schemas/wellness-wearable.schema.json"),
   "wellness/resources": require("./schemas/wellness-resources.schema.json"),
+  "wellness/samples": require("./schemas/wellness-samples.schema.json"),
 };
+const { checkSampleScenarios } = require("./wellness-samples.cjs");
 function check(value, schema, root, field, errors) {
   if (schema.$ref)
     return check(
@@ -85,6 +88,7 @@ function validateBundle(bundle) {
   for (const name of names)
     check(bundle[name], schemas[name], schemas[name], `${name}.json`, errors);
   if (errors.length) return errors;
+  errors.push(...checkSampleScenarios(bundle["wellness/samples"]));
   const resourceIds = new Set();
   for (const resource of bundle["wellness/resources"].items) {
     if (resourceIds.has(resource.id)) errors.push(`wellness/resources.json: duplicate ID '${resource.id}'`);

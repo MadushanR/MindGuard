@@ -17,7 +17,8 @@
     "typecheck": "npm run typecheck -w @mindguard/mobile",
     "lint": "npm run lint -w @mindguard/mobile",
     "test": "npm run test -w @mindguard/mobile",
-    "validate:fixtures": "node packages/fixtures/validate-cli.cjs",
+    "validate:fixtures": "node packages/fixtures/scripts/generate-wellness-samples.mjs --check && node packages/fixtures/validate-cli.cjs",
+    "generate:wellness": "node packages/fixtures/scripts/generate-wellness-samples.mjs",
     "check": "npm run validate:fixtures && npm run typecheck && npm run lint && npm test",
     "build:voice": "npm run build -w @mindguard/voice-core && npm run build -w @mindguard/voice-relay",
     "test:voice": "npm test -w @mindguard/voice-core && npm test -w @mindguard/voice-relay"
