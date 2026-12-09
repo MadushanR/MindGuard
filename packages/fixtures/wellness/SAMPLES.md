@@ -1,0 +1,54 @@
+# Synthetic wellness samples (PMP-27, PMP-11)
+
+`samples.json` holds deterministic, **synthetic** wearable readings for testing and demos. It contains no real health
+records. It does not replace `wearable.json`, which still drives the 7-day demo week on the dashboard.
+
+## Commands
+
+```bash
+npm run generate:wellness     # regenerate samples.json from the seeded generator
+npm run validate:fixtures     # fails if samples.json is stale or any scenario breaks its expectation
+npm test                      # includes features/wellness/__tests__/samples.test.ts
+```
+
+Same seed and parameters always produce the same file. To change the data, edit `SEED` or `PARAMS` in
+`scripts/generate-wellness-samples.mjs` and regenerate. Never hand-edit `samples.json`.
+
+## Format
+
+Each sample has `id`, `metric` (`steps`, `sleep`, `heart` = resting bpm, `heartSample` = a daytime bpm reading), `unit`,
+`value`, `offsetMinutes` (minutes from the scenario week's local Monday 00:00) and `quality` (`good` or `low`).
+`materializeWellnessSamples(scenario, weekStart)` turns offsets into timestamps, for example with
+`weekDays(clock, "This week")[0]` from `apps/mobile/src/features/wellness/trends.ts`.
+
+`classifyWellnessSamples(samples)` marks each sample `accepted`, `flagged` (source-reported low quality) or `rejected`
+(unknown metric, wrong unit, out of physical range, or duplicate ID / duplicate metric+minute). Every scenario declares
+the counts it must produce, and validation fails if the classifier disagrees.
+
+## Scenarios
+
+| id | What it tests | Jira |
+|---|---|---|
+| `normal-week` | Baseline week, all metrics | PMP-27, PMP-12, PMP-124 |
+| `elevated-cluster` | Three high heart readings within 20 minutes on Wednesday | PMP-244, PMP-242, PMP-170 |
+| `missing-days` | No steps Thu–Fri, no sleep Sat: show as unavailable, never zero | PMP-12 |
+| `stale-reading` | Sync stopped Tuesday; evaluated Sunday evening | PMP-27, PMP-170, PMP-162 |
+| `noisy-signal` | Two low-quality motion spikes | PMP-170, PMP-178 |
+| `invalid-records` | 5 malformed or out-of-range records, 2 valid | PMP-11, PMP-142, PMP-178 |
+| `duplicate-submission` | Retried upload with a repeated ID and a repeated metric+minute | PMP-157 |
+| `no-watch` | Disconnected source, no samples | PMP-122, PMP-163 |
+
+## What is deliberately not encoded
+
+The range checks only reject physically implausible input. They are **not** clinical thresholds. Whether a reading is
+"elevated", how close readings must be to count as one episode, and how old a reading may be before it is stale are left
+to the approved rules (PMP-180, PMP-242). The `elevated-cluster` and `stale-reading` scenarios supply inputs for those
+rules without deciding them.
+
+## Calibration
+
+`PARAMS` uses plausible adult defaults (about 7,500 steps/day, 7.2 h sleep, resting heart rate about 64 bpm). To make the
+distributions more realistic, you may compute summary statistics (mean and standard deviation per metric) from a public
+research dataset such as PMData (Thambawita et al., 2020; Fitbit data from 16 participants) and copy only those numbers
+into `PARAMS`, with a citation in this file. Do not commit or bundle any rows from such a dataset: they are real
+participants' recordings, and the project plan (PMP-11, PMP-167) allows synthetic data only.

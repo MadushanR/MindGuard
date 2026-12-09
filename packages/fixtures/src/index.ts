@@ -8,7 +8,9 @@ import scenarios from "../scenarios.json";
 import copy from "../screen-copy.json";
 import wearable from "../wellness/wearable.json";
 import resources from "../wellness/resources.json";
+import samples from "../wellness/samples.json";
 import { validateBundle } from "../validate.cjs";
+import type { WellnessSampleScenario } from "../wellness-samples.cjs";
 import type {
   ChatScript,
   ConsentState,
@@ -34,11 +36,23 @@ export const rawFixtures = {
   "screen-copy": copy,
   "wellness/wearable": wearable,
   "wellness/resources": resources,
+  "wellness/samples": samples,
 };
 export const fixtureErrors = validateBundle(rawFixtures);
 export const screenCopy = copy;
 export const wellnessRecords = wearable;
 export const wellnessResources = resources;
+/** PMP-27 synthetic sample scenarios (normal, elevated cluster, gaps, stale, noisy, invalid, duplicate, no watch). */
+export const wellnessSampleScenarios = samples.scenarios as WellnessSampleScenario[];
+export {
+  classifyWellnessSamples,
+  materializeWellnessSamples,
+} from "../wellness-samples.cjs";
+export type {
+  WellnessSample,
+  WellnessSampleScenario,
+  SampleResult,
+} from "../wellness-samples.cjs";
 export const chatContent = chat;
 export const voiceContent = voice;
 export const demoScenarios = fixtureErrors.length

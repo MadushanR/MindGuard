@@ -1,0 +1,2890 @@
+{
+  "generator": {
+    "script": "packages/fixtures/scripts/generate-wellness-samples.mjs",
+    "version": 1,
+    "seed": 20261208
+  },
+  "source": {
+    "id": "synthetic-demo-watch",
+    "label": "Simulated demo watch",
+    "synthetic": true
+  },
+  "timeBase": "offsetMinutes counts from the scenario week's local Monday 00:00",
+  "scenarios": [
+    {
+      "id": "normal-week",
+      "title": "Typical week, all metrics present",
+      "purpose": "Baseline weekly trend: seven daily steps, sleep and resting heart-rate records plus daytime heart samples.",
+      "jira": [
+        "PMP-27",
+        "PMP-12",
+        "PMP-124"
+      ],
+      "sourceState": "connected",
+      "evaluatedAtOffsetMinutes": 10079,
+      "expect": {
+        "accepted": 77,
+        "flagged": 0,
+        "rejected": 0
+      },
+      "samples": [
+        {
+          "id": "normal-sleep-d0",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7,
+          "offsetMinutes": 420,
+          "quality": "good"
+        },
+        {
+          "id": "normal-heart-d0",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 95,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 89,
+          "offsetMinutes": 600,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 86,
+          "offsetMinutes": 720,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 82,
+          "offsetMinutes": 840,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 960,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 1080,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 1200,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d0-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 1320,
+          "quality": "good"
+        },
+        {
+          "id": "normal-steps-d0",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 5660,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        },
+        {
+          "id": "normal-sleep-d1",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.25,
+          "offsetMinutes": 1860,
+          "quality": "good"
+        },
+        {
+          "id": "normal-heart-d1",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 63,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 2040,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 69,
+          "offsetMinutes": 2160,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 2280,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 2400,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 86,
+          "offsetMinutes": 2520,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 2640,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d1-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 2760,
+          "quality": "good"
+        },
+        {
+          "id": "normal-steps-d1",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 7845,
+          "offsetMinutes": 2879,
+          "quality": "good"
+        },
+        {
+          "id": "normal-sleep-d2",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.75,
+          "offsetMinutes": 3300,
+          "quality": "good"
+        },
+        {
+          "id": "normal-heart-d2",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 89,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 3480,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 3600,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 3720,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 3840,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 3960,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 4080,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d2-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 4200,
+          "quality": "good"
+        },
+        {
+          "id": "normal-steps-d2",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 7555,
+          "offsetMinutes": 4319,
+          "quality": "good"
+        },
+        {
+          "id": "normal-sleep-d3",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.5,
+          "offsetMinutes": 4740,
+          "quality": "good"
+        },
+        {
+          "id": "normal-heart-d3",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 59,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 4920,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 5040,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 5160,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 5280,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 5400,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 61,
+          "offsetMinutes": 5520,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d3-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 5640,
+          "quality": "good"
+        },
+        {
+          "id": "normal-steps-d3",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 7188,
+          "offsetMinutes": 5759,
+          "quality": "good"
+        },
+        {
+          "id": "normal-sleep-d4",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.75,
+          "offsetMinutes": 6180,
+          "quality": "good"
+        },
+        {
+          "id": "normal-heart-d4",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 82,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 6360,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 6480,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 6600,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 6720,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 6840,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 6960,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d4-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 7080,
+          "quality": "good"
+        },
+        {
+          "id": "normal-steps-d4",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6670,
+          "offsetMinutes": 7199,
+          "quality": "good"
+        },
+        {
+          "id": "normal-sleep-d5",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6,
+          "offsetMinutes": 7620,
+          "quality": "good"
+        },
+        {
+          "id": "normal-heart-d5",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 82,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 7800,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 7920,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 8040,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 8160,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 8280,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 8400,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d5-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 8520,
+          "quality": "good"
+        },
+        {
+          "id": "normal-steps-d5",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6726,
+          "offsetMinutes": 8639,
+          "quality": "good"
+        },
+        {
+          "id": "normal-sleep-d6",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.5,
+          "offsetMinutes": 9060,
+          "quality": "good"
+        },
+        {
+          "id": "normal-heart-d6",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 9240,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 9360,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 73,
+          "offsetMinutes": 9480,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 9600,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 9720,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 9840,
+          "quality": "good"
+        },
+        {
+          "id": "normal-hr-d6-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 9960,
+          "quality": "good"
+        },
+        {
+          "id": "normal-steps-d6",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 9003,
+          "offsetMinutes": 10079,
+          "quality": "good"
+        }
+      ]
+    },
+    {
+      "id": "elevated-cluster",
+      "title": "Three high heart-rate readings close together",
+      "purpose": "Input for the weekly mood/elevated-vital episode count: repeated readings inside one window should count once. No threshold is encoded here.",
+      "jira": [
+        "PMP-244",
+        "PMP-242",
+        "PMP-170"
+      ],
+      "sourceState": "connected",
+      "evaluatedAtOffsetMinutes": 10079,
+      "expect": {
+        "accepted": 79,
+        "flagged": 0,
+        "rejected": 0
+      },
+      "samples": [
+        {
+          "id": "elevated-sleep-d0",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.25,
+          "offsetMinutes": 420,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-heart-d0",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 59,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 600,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 720,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 840,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 63,
+          "offsetMinutes": 960,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 1080,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 1200,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d0-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 1320,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-steps-d0",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 2870,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-sleep-d1",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 8,
+          "offsetMinutes": 1860,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-heart-d1",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 62,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 2040,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 2160,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 2280,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 2400,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 2520,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 89,
+          "offsetMinutes": 2640,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d1-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 2760,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-steps-d1",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 10867,
+          "offsetMinutes": 2879,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-sleep-d2",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 8,
+          "offsetMinutes": 3300,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-heart-d2",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 59,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d2-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 82,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d2-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 68,
+          "offsetMinutes": 3480,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d2-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 3600,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-cluster-1",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 113,
+          "offsetMinutes": 3720,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-cluster-2",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 109,
+          "offsetMinutes": 3730,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-cluster-3",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 110,
+          "offsetMinutes": 3740,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d2-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 3840,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d2-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 3960,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d2-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 4080,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d2-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 4200,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-steps-d2",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 8369,
+          "offsetMinutes": 4319,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-sleep-d3",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.25,
+          "offsetMinutes": 4740,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-heart-d3",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 4920,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 89,
+          "offsetMinutes": 5040,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 5160,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 5280,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 87,
+          "offsetMinutes": 5400,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 5520,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d3-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 5640,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-steps-d3",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 5747,
+          "offsetMinutes": 5759,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-sleep-d4",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.25,
+          "offsetMinutes": 6180,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-heart-d4",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 62,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 69,
+          "offsetMinutes": 6360,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 6480,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 6600,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 6720,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 6840,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 6960,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d4-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 7080,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-steps-d4",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 7873,
+          "offsetMinutes": 7199,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-sleep-d5",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.5,
+          "offsetMinutes": 7620,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-heart-d5",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 92,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 7800,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 7920,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 8040,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 8160,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 87,
+          "offsetMinutes": 8280,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 8400,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d5-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 8520,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-steps-d5",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 7366,
+          "offsetMinutes": 8639,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-sleep-d6",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.25,
+          "offsetMinutes": 9060,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-heart-d6",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 86,
+          "offsetMinutes": 9240,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 86,
+          "offsetMinutes": 9360,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 9480,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 9600,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 9720,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 9840,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-hr-d6-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 9960,
+          "quality": "good"
+        },
+        {
+          "id": "elevated-steps-d6",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 5324,
+          "offsetMinutes": 10079,
+          "quality": "good"
+        }
+      ]
+    },
+    {
+      "id": "missing-days",
+      "title": "Gaps: no steps Thursday-Friday, no sleep Saturday",
+      "purpose": "The dashboard must show the gap as unavailable, never as zero.",
+      "jira": [
+        "PMP-12",
+        "PMP-27"
+      ],
+      "sourceState": "connected",
+      "evaluatedAtOffsetMinutes": 10079,
+      "expect": {
+        "accepted": 74,
+        "flagged": 0,
+        "rejected": 0
+      },
+      "samples": [
+        {
+          "id": "missing-sleep-d0",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 8.25,
+          "offsetMinutes": 420,
+          "quality": "good"
+        },
+        {
+          "id": "missing-heart-d0",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 61,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 600,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 69,
+          "offsetMinutes": 720,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 840,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 960,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 1080,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 1200,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d0-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 1320,
+          "quality": "good"
+        },
+        {
+          "id": "missing-steps-d0",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 10140,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        },
+        {
+          "id": "missing-sleep-d1",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.5,
+          "offsetMinutes": 1860,
+          "quality": "good"
+        },
+        {
+          "id": "missing-heart-d1",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 2040,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 2160,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 2280,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 2400,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 2520,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 2640,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d1-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 2760,
+          "quality": "good"
+        },
+        {
+          "id": "missing-steps-d1",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6177,
+          "offsetMinutes": 2879,
+          "quality": "good"
+        },
+        {
+          "id": "missing-sleep-d2",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7,
+          "offsetMinutes": 3300,
+          "quality": "good"
+        },
+        {
+          "id": "missing-heart-d2",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 61,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 3480,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 3600,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 3720,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 3840,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 3960,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 4080,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d2-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 4200,
+          "quality": "good"
+        },
+        {
+          "id": "missing-steps-d2",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 8559,
+          "offsetMinutes": 4319,
+          "quality": "good"
+        },
+        {
+          "id": "missing-sleep-d3",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.25,
+          "offsetMinutes": 4740,
+          "quality": "good"
+        },
+        {
+          "id": "missing-heart-d3",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 68,
+          "offsetMinutes": 4920,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 5040,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 82,
+          "offsetMinutes": 5160,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 5280,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 73,
+          "offsetMinutes": 5400,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 5520,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d3-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 87,
+          "offsetMinutes": 5640,
+          "quality": "good"
+        },
+        {
+          "id": "missing-sleep-d4",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6,
+          "offsetMinutes": 6180,
+          "quality": "good"
+        },
+        {
+          "id": "missing-heart-d4",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 86,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 6360,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 6480,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 6600,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 73,
+          "offsetMinutes": 6720,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 6840,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 6960,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d4-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 7080,
+          "quality": "good"
+        },
+        {
+          "id": "missing-heart-d5",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 61,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 7800,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 7920,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 82,
+          "offsetMinutes": 8040,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 8160,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 8280,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 8400,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d5-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 8520,
+          "quality": "good"
+        },
+        {
+          "id": "missing-steps-d5",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 12903,
+          "offsetMinutes": 8639,
+          "quality": "good"
+        },
+        {
+          "id": "missing-sleep-d6",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7,
+          "offsetMinutes": 9060,
+          "quality": "good"
+        },
+        {
+          "id": "missing-heart-d6",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 9240,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 9360,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 9480,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 73,
+          "offsetMinutes": 9600,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 89,
+          "offsetMinutes": 9720,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 9840,
+          "quality": "good"
+        },
+        {
+          "id": "missing-hr-d6-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 69,
+          "offsetMinutes": 9960,
+          "quality": "good"
+        },
+        {
+          "id": "missing-steps-d6",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 8528,
+          "offsetMinutes": 10079,
+          "quality": "good"
+        }
+      ]
+    },
+    {
+      "id": "stale-reading",
+      "title": "Watch stopped syncing on Tuesday",
+      "purpose": "Latest heart sample is days older than the evaluation time; freshness rules decide whether it may be used.",
+      "jira": [
+        "PMP-27",
+        "PMP-170",
+        "PMP-162"
+      ],
+      "sourceState": "connected",
+      "evaluatedAtOffsetMinutes": 9840,
+      "expect": {
+        "accepted": 22,
+        "flagged": 0,
+        "rejected": 0
+      },
+      "samples": [
+        {
+          "id": "stale-sleep-d0",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 8,
+          "offsetMinutes": 420,
+          "quality": "good"
+        },
+        {
+          "id": "stale-heart-d0",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 69,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 600,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 720,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 840,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 960,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 90,
+          "offsetMinutes": 1080,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 1200,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d0-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 1320,
+          "quality": "good"
+        },
+        {
+          "id": "stale-steps-d0",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6412,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        },
+        {
+          "id": "stale-sleep-d1",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.75,
+          "offsetMinutes": 1860,
+          "quality": "good"
+        },
+        {
+          "id": "stale-heart-d1",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 65,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 68,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 69,
+          "offsetMinutes": 2040,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 2160,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 2280,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 2400,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 2520,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 2640,
+          "quality": "good"
+        },
+        {
+          "id": "stale-hr-d1-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 2760,
+          "quality": "good"
+        },
+        {
+          "id": "stale-steps-d1",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 7273,
+          "offsetMinutes": 2879,
+          "quality": "good"
+        }
+      ]
+    },
+    {
+      "id": "noisy-signal",
+      "title": "Two motion-artefact spikes flagged by the source",
+      "purpose": "Low-quality readings are kept but flagged so trends and check-ins can exclude or label them.",
+      "jira": [
+        "PMP-170",
+        "PMP-178"
+      ],
+      "sourceState": "connected",
+      "evaluatedAtOffsetMinutes": 10079,
+      "expect": {
+        "accepted": 75,
+        "flagged": 2,
+        "rejected": 0
+      },
+      "samples": [
+        {
+          "id": "noisy-sleep-d0",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7,
+          "offsetMinutes": 420,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-heart-d0",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 86,
+          "offsetMinutes": 600,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 720,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 840,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 960,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 1080,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 1200,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d0-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 73,
+          "offsetMinutes": 1320,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-steps-d0",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 4606,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-sleep-d1",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7,
+          "offsetMinutes": 1860,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-heart-d1",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 64,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d1-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 68,
+          "offsetMinutes": 1920,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d1-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 2040,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d1-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 41,
+          "offsetMinutes": 2160,
+          "quality": "low"
+        },
+        {
+          "id": "noisy-hr-d1-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 71,
+          "offsetMinutes": 2280,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d1-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 2400,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d1-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 2520,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d1-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 2640,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d1-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 2760,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-steps-d1",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 7569,
+          "offsetMinutes": 2879,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-sleep-d2",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.75,
+          "offsetMinutes": 3300,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-heart-d2",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 63,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 3360,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 3480,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 3600,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 68,
+          "offsetMinutes": 3720,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 90,
+          "offsetMinutes": 3840,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 3960,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 4080,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d2-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 86,
+          "offsetMinutes": 4200,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-steps-d2",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 8508,
+          "offsetMinutes": 4319,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-sleep-d3",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 6.25,
+          "offsetMinutes": 4740,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-heart-d3",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 62,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 4800,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 4920,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 5040,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 5160,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 79,
+          "offsetMinutes": 5280,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 5400,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 5520,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d3-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 75,
+          "offsetMinutes": 5640,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-steps-d3",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6132,
+          "offsetMinutes": 5759,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-sleep-d4",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.5,
+          "offsetMinutes": 6180,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-heart-d4",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d4-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 6240,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d4-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 6360,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d4-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 94,
+          "offsetMinutes": 6480,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d4-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 6600,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d4-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 88,
+          "offsetMinutes": 6720,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d4-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 178,
+          "offsetMinutes": 6840,
+          "quality": "low"
+        },
+        {
+          "id": "noisy-hr-d4-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 6960,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d4-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 89,
+          "offsetMinutes": 7080,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-steps-d4",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 8898,
+          "offsetMinutes": 7199,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-sleep-d5",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 9,
+          "offsetMinutes": 7620,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-heart-d5",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 65,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 81,
+          "offsetMinutes": 7680,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 74,
+          "offsetMinutes": 7800,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 76,
+          "offsetMinutes": 7920,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 8040,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 8160,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 91,
+          "offsetMinutes": 8280,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 85,
+          "offsetMinutes": 8400,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d5-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 80,
+          "offsetMinutes": 8520,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-steps-d5",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 10253,
+          "offsetMinutes": 8639,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-sleep-d6",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7,
+          "offsetMinutes": 9060,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-heart-d6",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 67,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h8",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 90,
+          "offsetMinutes": 9120,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h10",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 72,
+          "offsetMinutes": 9240,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h12",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 78,
+          "offsetMinutes": 9360,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h14",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 70,
+          "offsetMinutes": 9480,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h16",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 9600,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h18",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 83,
+          "offsetMinutes": 9720,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h20",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 77,
+          "offsetMinutes": 9840,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-hr-d6-h22",
+          "metric": "heartSample",
+          "unit": "bpm",
+          "value": 84,
+          "offsetMinutes": 9960,
+          "quality": "good"
+        },
+        {
+          "id": "noisy-steps-d6",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6340,
+          "offsetMinutes": 10079,
+          "quality": "good"
+        }
+      ]
+    },
+    {
+      "id": "invalid-records",
+      "title": "Malformed and out-of-range inputs",
+      "purpose": "Each bad record must be rejected before aggregation; the two valid ones pass.",
+      "jira": [
+        "PMP-11",
+        "PMP-142",
+        "PMP-178"
+      ],
+      "sourceState": "connected",
+      "evaluatedAtOffsetMinutes": 1439,
+      "expect": {
+        "accepted": 2,
+        "flagged": 0,
+        "rejected": 5
+      },
+      "samples": [
+        {
+          "id": "invalid-ok-sleep",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7.5,
+          "offsetMinutes": 420,
+          "quality": "good"
+        },
+        {
+          "id": "invalid-sleep-25h",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 25,
+          "offsetMinutes": 421,
+          "quality": "good"
+        },
+        {
+          "id": "invalid-ok-heart",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 63,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "invalid-heart-320",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 320,
+          "offsetMinutes": 481,
+          "quality": "good"
+        },
+        {
+          "id": "invalid-unknown-metric",
+          "metric": "spo2",
+          "unit": "%",
+          "value": 97,
+          "offsetMinutes": 540,
+          "quality": "good"
+        },
+        {
+          "id": "invalid-steps-wrong-unit",
+          "metric": "steps",
+          "unit": "kcal",
+          "value": 2400,
+          "offsetMinutes": 1438,
+          "quality": "good"
+        },
+        {
+          "id": "invalid-steps-negative",
+          "metric": "steps",
+          "unit": "steps",
+          "value": -10,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-submission",
+      "title": "Retried upload sends the same readings twice",
+      "purpose": "A repeated ID, or a second reading for the same metric and minute, must not create a second record.",
+      "jira": [
+        "PMP-157",
+        "PMP-11"
+      ],
+      "sourceState": "connected",
+      "evaluatedAtOffsetMinutes": 1439,
+      "expect": {
+        "accepted": 3,
+        "flagged": 0,
+        "rejected": 2
+      },
+      "samples": [
+        {
+          "id": "dup-sleep-d0",
+          "metric": "sleep",
+          "unit": "hours",
+          "value": 7,
+          "offsetMinutes": 420,
+          "quality": "good"
+        },
+        {
+          "id": "dup-heart-d0",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "dup-heart-d0-retry",
+          "metric": "heart",
+          "unit": "bpm",
+          "value": 66,
+          "offsetMinutes": 480,
+          "quality": "good"
+        },
+        {
+          "id": "dup-steps-d0",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6800,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        },
+        {
+          "id": "dup-steps-d0",
+          "metric": "steps",
+          "unit": "steps",
+          "value": 6800,
+          "offsetMinutes": 1439,
+          "quality": "good"
+        }
+      ]
+    },
+    {
+      "id": "no-watch",
+      "title": "No watch connected",
+      "purpose": "Watch-free fallback: no wearable samples; the rest of MindGuard keeps working.",
+      "jira": [
+        "PMP-122",
+        "PMP-163"
+      ],
+      "sourceState": "disconnected",
+      "evaluatedAtOffsetMinutes": 10079,
+      "expect": {
+        "accepted": 0,
+        "flagged": 0,
+        "rejected": 0
+      },
+      "samples": []
+    }
+  ]
+}
