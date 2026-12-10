@@ -13,6 +13,7 @@ import { useSecuritySessionOptional, type SecuritySession } from "./SecuritySess
 export interface RecipientsContextValue extends RecipientsState {
   /** Resolves after the selected account/local adapter confirms saving; never grants sharing permission. */
   addRecipient(input: RecipientInput): Promise<TrustedRecipient>;
+  removeRecipient(id: string): Promise<void>;
   restoreRecipients(): Promise<void>;
 }
 const RecipientsContext = createContext<RecipientsContextValue | null>(null);
@@ -30,7 +31,11 @@ function LiveRecipientsProvider({ children, session }: PropsWithChildren<{ sessi
   };
   return <RecipientsContext.Provider value={{ recipients: session.snapshot?.contacts ?? [], ready: !!session.snapshot,
     saving: session.busy, readError: !!session.error, writeError: false,
-    addRecipient, restoreRecipients: async () => { await session.refresh(); },
+    addRecipient, removeRecipient: async id => {
+      await session.request(`/contacts/${encodeURIComponent(id)}`, "DELETE");
+      // Deletion is confirmed even if refreshing the list fails; expose the normal read retry.
+      await session.refresh().catch(() => {});
+    }, restoreRecipients: async () => { await session.refresh(); },
   }}>{children}</RecipientsContext.Provider>;
 }
 function LocalRecipientsProvider({ children }: PropsWithChildren) {
@@ -86,6 +91,19 @@ function LocalRecipientsProvider({ children }: PropsWithChildren) {
     });
   }, [commit, enqueue]);
 
+  const removeRecipient = useCallback((id: string) => enqueue(async () => {
+    if (!current.current.ready) throw new Error("Open saved contacts before deleting a contact.");
+    const remaining = current.current.recipients.filter(recipient => recipient.id !== id);
+    commit({ type: "saving" });
+    try {
+      await AsyncStorage.setItem(RECIPIENT_STORAGE_KEY, JSON.stringify({ version: 1, recipients: remaining }));
+      commit({ type: "removed", id });
+    } catch {
+      commit({ type: "writeFailed" });
+      throw new Error("The contact could not be deleted. Please try again.");
+    }
+  }), [commit, enqueue]);
+
   useEffect(() => {
     alive.current = true;
     void restoreRecipients();
@@ -93,7 +111,7 @@ function LocalRecipientsProvider({ children }: PropsWithChildren) {
   }, [restoreRecipients]);
 
   return (
-    <RecipientsContext.Provider value={{ ...state, addRecipient, restoreRecipients }}>
+    <RecipientsContext.Provider value={{ ...state, addRecipient, removeRecipient, restoreRecipients }}>
       {children}
     </RecipientsContext.Provider>
   );

@@ -6,6 +6,7 @@ export type RecipientRelationship = string;
 export interface RecipientInput {
   readonly name: string;
   readonly relationship: RecipientRelationship;
+  readonly email?: string;
 }
 export interface TrustedRecipient extends RecipientInput {
   readonly id: string;
@@ -16,15 +17,21 @@ const object = (value: unknown): value is Record<string, unknown> =>
 const text = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
 
-export function normalizeRecipient(value: unknown): RecipientInput {
+export const validContactEmail = (value: string) => value.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim());
+
+export function normalizeRecipient(value: unknown, legacy = false): RecipientInput {
   if (
     !object(value) ||
     !text(value.name) ||
     !text(value.relationship)
   ) throw new Error("Enter a name and relationship.");
+  if (!(legacy && value.email === undefined) &&
+      (typeof value.email !== "string" || !validContactEmail(value.email)))
+    throw new Error("Enter a valid email address.");
   return {
     name: value.name.trim(),
     relationship: value.relationship.trim(),
+    ...(typeof value.email === "string" ? { email: value.email.trim().toLowerCase() } : {}),
   };
 }
 
@@ -41,7 +48,7 @@ export function parseRecipients(raw: string): readonly TrustedRecipient[] {
   const recipients = value.recipients.map((item: unknown) => {
     if (!object(item) || !text(item.id))
       throw new Error("Saved contacts contain an invalid record.");
-    return { id: item.id, ...normalizeRecipient(item) };
+    return { id: item.id, ...normalizeRecipient(item, true) };
   });
   if (new Set(recipients.map((item) => item.id)).size !== recipients.length)
     throw new Error("Saved contacts contain duplicate IDs.");
@@ -61,6 +68,7 @@ type RecipientsAction =
   | { type: "readFailed" }
   | { type: "saving" }
   | { type: "added"; recipient: TrustedRecipient }
+  | { type: "removed"; id: string }
   | { type: "writeFailed" };
 export const initialRecipientsState: RecipientsState = {
   recipients: [], ready: false, readError: false, writeError: false, saving: false,
@@ -80,6 +88,8 @@ export function recipientsReducer(
       return { ...state, saving: true, writeError: false };
     case "added":
       return { ...state, recipients: [...state.recipients, action.recipient], saving: false, writeError: false };
+    case "removed":
+      return { ...state, recipients: state.recipients.filter(r => r.id !== action.id), saving: false, writeError: false };
     case "writeFailed":
       return { ...state, saving: false, writeError: true };
   }
