@@ -80,7 +80,7 @@ test('DynamoDB map ordering cannot turn an identical retry into a conflict', asy
   store.accounts.set('a', reorderMaps(await store.read('a')));
   await service.preferences('a', { ...granted, sharing: false });
   assert.equal((await service.createShare('a', payload())).id, share.id);
-  const contact = { id: 'same-contact', name: 'Demo', relationship: 'Friend' };
+  const contact = { id: 'same-contact', name: 'Demo', relationship: 'Friend', email: 'friend@example.test' };
   await service.contact('a', contact);
   store.accounts.set('a', reorderMaps(await store.read('a')));
   assert.equal((await service.contact('a', contact)).id, contact.id);
@@ -92,7 +92,7 @@ test('arbitrary content and missing destinations fail closed', async () => {
 });
 test('contacts confer no alert eligibility; explicit recipient opt-in and both consents required', async () => {
   const { service } = await fixture();
-  await service.contact('a', { id: 'contact-1', name: 'Recipient', relationship: 'Friend' });
+  await service.contact('a', { id: 'contact-1', name: 'Recipient', relationship: 'Friend', email: 'b@example.test' });
   await service.preferences('b', granted);
   const alert = { requestId: 'alert-1', email: 'b@example.test', message: 'Synthetic check-in.' };
   await assert.rejects(service.alert('a', alert), e => e.code === 'ALERT_PERMISSION_REQUIRED');
@@ -105,7 +105,7 @@ test('contacts confer no alert eligibility; explicit recipient opt-in and both c
 });
 test('selected category deletion preserves contacts and existing snapshots; deletion blocks reads and cleans linked data', async () => {
   const { service, store } = await fixture();
-  await service.contact('a', { id: 'contact-1', name: 'Demo', relationship: 'Friend' });
+  await service.contact('a', { id: 'contact-1', name: 'Demo', relationship: 'Friend', email: 'friend@example.test' });
   const categories = [{ id: 'weekly-summary', label: 'Summary', weekLabel: 'Synthetic', content: ['Fictional example'] }, { id: 'wellness-records', label: 'Records', weekLabel: 'Synthetic', content: ['Fictional daily records'] }];
   await service.saved('a', { categories }); await service.createShare('a', payload());
   await service.saved('a', { categories: ['wellness-records'] }, true);
@@ -138,4 +138,89 @@ test('HTTP auth, expired sessions, owner isolation and operation reconciliation'
   assert.equal((await (await call('c', '/shares/status/request-1')).json()).share, null);
   const share = (await service.snapshot('a')).outgoing[0];
   assert.equal((await call('b', `/shares/${share.id}`, 'DELETE')).status, 404);
+  await service.contact('a', { id: 'private-contact', name: 'Friend', relationship: 'Friend', email: 'friend@example.test' });
+  assert.equal((await call('', '/contacts/private-contact', 'DELETE')).status, 401);
+  assert.equal((await call('b', '/contacts/private-contact', 'DELETE')).status, 200);
+  assert.equal((await service.snapshot('a')).contacts.length, 1);
+  assert.equal((await call('a', '/contacts/private-contact', 'DELETE')).status, 200);
+  assert.equal((await service.snapshot('a')).contacts.length, 0);
+});
+
+
+test('trusted contacts require email; old contacts remain readable and can gain an email', async () => {
+  const { service, store } = await fixture();
+  await assert.rejects(service.contact('a', { id: 'missing', name: 'Friend', relationship: 'Friend' }), e => e.code === 'INVALID_EMAIL');
+  const old = await store.read('a'); old.contacts.push({ id: 'legacy', name: 'Old friend', relationship: 'Friend' });
+  store.accounts.set('a', old);
+  assert.equal((await service.snapshot('a')).contacts[0].email, undefined);
+  await service.contactEmailAddress('a', 'legacy', { email: ' FRIEND@example.test ' });
+  assert.equal((await service.snapshot('a')).contacts[0].email, 'friend@example.test');
+  await assert.rejects(service.contactEmailAddress('b', 'legacy', { email: 'friend@example.test' }), e => e.code === 'NOT_FOUND');
+  await assert.rejects(service.contactEmailAddress('a', 'legacy', { email: 'bad\r\nBcc: victim@example.test' }), e => e.code === 'INVALID_EMAIL');
+});
+
+const emailInput = () => ({ requestId: 'email-1', email: 'outside@example.test', subject: 'Checking in', message: 'Hello friend' });
+async function emailFixture(send) {
+  const { store } = await fixture();
+  const service = new SecurityApplication(store, { send });
+  await service.contact('a', { id: 'friend', name: 'Outside friend', relationship: 'Friend', email: 'outside@example.test' });
+  return { service, store };
+}
+
+test('direct email uses owned contact, needs no recipient account, and sends once on concurrent retry', async () => {
+  const calls = [];
+  const { service } = await emailFixture(async input => { calls.push(input); return 'ses-message-1'; });
+  await Promise.allSettled([service.emailContact('a', 'friend', emailInput()), service.emailContact('a', 'friend', emailInput())]);
+  assert.deepEqual(await service.emailContact('a', 'friend', emailInput()), { status: 'accepted', messageId: 'ses-message-1' });
+  assert.deepEqual(calls, [{ to: 'outside@example.test', replyTo: 'a@example.test', subject: 'Checking in', message: 'Hello friend' }]);
+  await assert.rejects(service.emailContact('a', 'friend', { ...emailInput(), message: 'Changed' }), e => e.code === 'CONFLICT');
+  await assert.rejects(service.emailContact('b', 'friend', emailInput()), e => e.code === 'NOT_FOUND');
+  await assert.rejects(service.emailContact('a', 'friend', { ...emailInput(), email: 'attacker@example.test' }), e => e.code === 'CONTACT_CHANGED');
+  await assert.rejects(service.emailContact('a', 'friend', { ...emailInput(), requestId: 'email-2' }), e => e.code === 'EMAIL_RATE_LIMIT');
+});
+
+test('uncertain email send never becomes success and retries never send a second copy', async () => {
+  let calls = 0;
+  const { service } = await emailFixture(async () => { calls++; throw new Error('connection lost'); });
+  await assert.rejects(service.emailContact('a', 'friend', emailInput()), e => e.code === 'EMAIL_OUTCOME_UNKNOWN');
+  await assert.rejects(service.emailContact('a', 'friend', emailInput()), e => e.code === 'EMAIL_OUTCOME_UNKNOWN');
+  assert.equal(calls, 1);
+});
+
+test('unconfigured mail, invalid subject and provider rejection report honest outcomes', async () => {
+  const { service: plain } = await fixture();
+  await assert.rejects(plain.emailContact('a', 'friend', emailInput()), e => e.code === 'EMAIL_NOT_CONFIGURED');
+  let calls = 0;
+  const { service } = await emailFixture(async () => { calls++; throw { $metadata: { httpStatusCode: 403 } }; });
+  await assert.rejects(service.emailContact('a', 'friend', { ...emailInput(), subject: 'Hello\r\nBcc: someone' }), e => e.code === 'INVALID_PAYLOAD');
+  await assert.rejects(service.emailContact('a', 'friend', emailInput()), e => e.code === 'EMAIL_SEND_REJECTED');
+  await assert.rejects(service.emailContact('a', 'friend', emailInput()), e => e.code === 'EMAIL_SEND_REJECTED');
+  assert.equal(calls, 1);
+});
+
+
+test('contact deletion is owner-scoped, repeatable, and preserves sharing, alerts and other contacts', async () => {
+  const { service, store } = await fixture();
+  const contact = { id: 'remove-me', name: 'Friend', relationship: 'Friend', email: 'b@example.test' };
+  await service.contact('a', contact);
+  await service.contact('a', { ...contact, id: 'keep-me' });
+  await service.contact('b', contact);
+  await service.createShare('a', payload());
+  await service.preferences('b', granted);
+  await service.alertPermission('b', { email: 'a@example.test', allowed: true });
+  await service.alert('a', { requestId: 'alert-delete-test', email: 'b@example.test', message: 'Hello' });
+  const before = await store.read('a');
+  assert.deepEqual(await service.removeContact('a', 'remove-me'), { deleted: true });
+  await service.removeContact('a', 'remove-me');
+  const after = await store.read('a');
+  assert.deepEqual(after.contacts.map(c => c.id), ['keep-me']);
+  assert.deepEqual(after.outgoing, before.outgoing);
+  assert.deepEqual(after.preferences, before.preferences);
+  const recipient = await service.snapshot('b');
+  assert.equal(recipient.contacts.length, 1);
+  assert.equal(recipient.alerts.length, 1);
+  assert.deepEqual(recipient.alertSenders, ['a@example.test']);
+  assert.equal(recipient.incoming.length, 1);
+  const mailService = new SecurityApplication(store, { send: async () => assert.fail('Deleted contacts must not receive new emails') });
+  await assert.rejects(mailService.emailContact('a', 'remove-me', { ...emailInput(), email: contact.email }), e => e.code === 'NOT_FOUND');
 });

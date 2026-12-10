@@ -26,6 +26,11 @@ Trusted-contact and sharing-recipient lists confer no alert eligibility. There i
 no email/SMS/push service, automatic alert, background polling, or emergency
 monitoring. These decisions were confirmed in the implementation conversation.
 
+Trusted Contacts now also supports separately reviewed direct emails through SES.
+Those recipients do not need accounts. See [contact email setup](CONTACT-EMAIL.md)
+for sender verification, IAM permission, limits and delivery semantics. This does
+not change the opt-in rules for the in-app alert inbox described above.
+
 **Account deletion is deliberately disabled**, per Munsif's subsequent decision.
 The AWS login lacks table `Query` and `DeleteItem` permissions. The server rejects
 deletion before modifying any data, and Settings explains the limitation. This
@@ -104,7 +109,10 @@ no-store`. Nginx proxies `/api/*` to the existing relay.
 | `POST /session` | Register verified account email/subject after Cognito sign-in. |
 | `GET /snapshot` | Account-owned preferences, contacts, saved categories, outgoing history, currently authorized incoming shares, alert inbox/permissions and deletion availability. |
 | `PUT /consent` | Exactly four booleans: wellnessData, saveSummaries, sharing, contactNotifications. |
-| `POST /contacts` | `{id,name,relationship}`; no sharing/alert eligibility. |
+| `POST /contacts` | `{id,name,relationship,email}`; no sharing/in-app alert eligibility. |
+| `DELETE /contacts/:id` | Idempotently remove only the authenticated owner's contact; separate shares and alert permissions remain unchanged. |
+| `PUT /contacts/:id/email` | Update the owned contact's email, including legacy contacts without one. |
+| `POST /contacts/:id/email` | `{requestId,email,subject,message}`; explicitly reviewed direct SES email to an owned contact. |
 | `PUT /saved` | Explicit selected fictional categories; wellnessData and saveSummaries required. No automatic seeding or transcript saving. |
 | `DELETE /saved` | `{categories: [categoryId,...]}`; deletes only the named owned categories. |
 | `POST /shares` | Exact payload above; ownership, active accounts, wellnessData/sharing consent and destination revalidated in the transaction. |

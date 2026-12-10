@@ -35,6 +35,10 @@ AI simulation history stays in account-scoped local AsyncStorage after sign-in; 
 
 ## Getting started
 
+Trusted Contacts supports direct emails to people without MindGuard accounts.
+See [contact email setup](docs/CONTACT-EMAIL.md) for the required SES sender
+verification and sending permissions; Cognito verification emails are separate.
+
 After cloning or pulling the merged app, run `npm run setup:env` to create the local environment files without overwriting existing settings. All current templates, the values Madushan must supply privately, and AWS login requirements are explained in [team environment setup](docs/ENVIRONMENT-SETUP.md).
 
 For the complete live voice product, start Docker Desktop with Linux containers, then run:

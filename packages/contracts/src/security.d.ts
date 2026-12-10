@@ -23,7 +23,7 @@ export interface AccountShare {
   revoked: boolean;
   executionMode: "live";
 }
-export interface AccountContact { id: string; name: string; relationship: string }
+export interface AccountContact { id: string; name: string; relationship: string; email?: string }
 export interface AccountSavedCategory {
   id: "weekly-summary" | "wellness-records";
   label: string;

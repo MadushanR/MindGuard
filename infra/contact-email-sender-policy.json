@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "arn:aws:ses:ca-central-1:950801850836:identity/mindguardtest85@gmail.com",
+      "Condition": {
+        "StringEquals": {
+          "ses:FromAddress": "mindguardtest85@gmail.com"
+        }
+      }
+    }
+  ]
+}

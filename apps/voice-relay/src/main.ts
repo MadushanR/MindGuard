@@ -19,6 +19,7 @@ import { LocalDemo } from "./local-demo.js";
 import { OpenAIConversationAdapter } from "./realtime.js";
 import { loadApprovedPolicy } from "./policy.js";
 import { DynamoSecurityStore, SecurityApplication, SecurityError, securityRouter } from "./security.js";
+import { configuredContactMailer } from "./contact-email.js";
 
 @Module({})
 class VoiceRelayModule {}
@@ -307,7 +308,7 @@ api.post("/sessions/:id/text", async (req: AuthRequest, res, next) => {
 app.use("/api/voice", api);
 if (access) {
   const securityAccess = access;
-  const security = new SecurityApplication(demo ?? new DynamoSecurityStore(process.env.VOICE_TABLE!));
+  const security = new SecurityApplication(demo ?? new DynamoSecurityStore(process.env.VOICE_TABLE!), demo ? undefined : configuredContactMailer());
   app.use("/api/security", securityRouter(security, async token => {
     try {
       const p = await securityAccess.authenticate(token, true);

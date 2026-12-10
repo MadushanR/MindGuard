@@ -26,6 +26,7 @@ import { ObservationCard, useAI } from "../ai";
 import { useLiveVoiceOptional } from "../ai/live/LiveVoiceProvider";
 import { useRecipients, useSharedInformation, type ShareErrorCode } from "../security";
 import trustedContactCopy from "../../../../../packages/fixtures/security/trusted-contacts.json";
+import { validContactEmail } from "../security/recipients";
 import sharedInformationCopy from "../../../../../packages/fixtures/security/shared-information.json";
 import { EmotionTrends } from "./EmotionTrends";
 import { days, visibleObservations, weekDays, type Period } from "./trends";
@@ -674,7 +675,7 @@ export function RecipientScreen() {
     [attempted, setAttempted] = useState(false);
   const errors = trusted ? {
     name: name.trim() ? "" : trustedContactCopy.nameError,
-    email: "",
+    email: validContactEmail(email) ? "" : "Enter a valid email address.",
     relationship: relationship.trim() ? "" : trustedContactCopy.relationshipError,
   } : recipientErrors(name, email, relationship, w.recipients);
   const finish = () => {
@@ -691,7 +692,7 @@ export function RecipientScreen() {
       pending.current = true;
       setSaving(true);
       try {
-        await contacts.addRecipient({ name, relationship });
+        await contacts.addRecipient({ name, relationship, email });
         if (focused.current) finish();
       } catch {
         if (focused.current) setSaveError(trustedContactCopy.addError);
@@ -718,7 +719,7 @@ export function RecipientScreen() {
     <Page>
       <Intro
         eyebrow={trusted ? trustedContactCopy.eyebrow : "SHARING DESTINATION"}
-        title="Add recipient"
+        title={trusted ? "Add trusted contact" : "Add recipient"}
         description={trusted ? trustedContactCopy.addDescription : "Saving a recipient does not send information."}
       />
       <Card>
@@ -731,7 +732,7 @@ export function RecipientScreen() {
           editable={!saving}
         />
         {attempted && errors.name ? <Notice error>{errors.name}</Notice> : null}
-        {!trusted ? <Field
+        <Field
           label="Email"
           value={email}
           onChangeText={setEmail}
@@ -739,7 +740,8 @@ export function RecipientScreen() {
           autoCapitalize="none"
           autoComplete="email"
           maxLength={254}
-        /> : null}
+          editable={!saving}
+        />
         {attempted && errors.email ? (
           <Notice error>{errors.email}</Notice>
         ) : null}
@@ -755,7 +757,7 @@ export function RecipientScreen() {
           <Notice error>{errors.relationship}</Notice>
         ) : null}
       </Card>
-      {trusted ? <Notice>{account ? "Save a name and relationship to your account. This grants no sharing access or alert permission." : trustedContactCopy.addNotice}</Notice> : <Notice>
+      {trusted ? <Notice>{account ? "Save their name, email and relationship to your account. You can email them from Trusted Contacts; they do not need a MindGuard account." : trustedContactCopy.addNotice}</Notice> : <Notice>
         A recipient is a demo sharing destination, not a trusted contact.
         Check-in eligibility and notifications are unavailable until the team’s
         security integration is implemented. Use invented details; this form

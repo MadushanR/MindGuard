@@ -3,6 +3,9 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand, TransactWriteCommand, DeleteCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import express, { type Request } from "express";
 import type { AccountPreferences, AccountShare, SecuritySnapshot } from "../../../packages/contracts/src/security.js";
+import type { ContactMailer } from "./contact-email.js";
+
+type ContactEmailAttempt = { id: string; fingerprint: string; createdAt: number; status: "pending" | "accepted" | "unknown" | "rejected"; messageId?: string };
 
 export class SecurityError extends Error {
   constructor(readonly code: string, readonly status = 400) { super(code); }
@@ -21,6 +24,7 @@ export interface AccountDocument {
   alerts: (SecuritySnapshot["alerts"][number] & { fingerprint: string })[];
   alertSenders: string[];
   alertTargets: string[];
+  contactEmails?: ContactEmailAttempt[];
 }
 export const emptyAccount = (): AccountDocument => ({ rev: 0, status: "active", preferences: { ...defaults }, contacts: [], saved: [], outgoing: [], incoming: [], alerts: [], alertSenders: [], alertTargets: [] });
 export interface SecurityStore {
@@ -75,6 +79,12 @@ const emailAddress = (v: unknown) => {
   if (typeof v !== "string" || v.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new SecurityError("INVALID_EMAIL");
   return v.trim().toLowerCase();
 };
+const contactEmail = (value: unknown) => {
+  if (typeof value !== "string") throw new SecurityError("INVALID_EMAIL");
+  const email = value.trim().toLowerCase();
+  if (!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) throw new SecurityError("INVALID_EMAIL");
+  return emailAddress(email);
+};
 const text = (v: unknown, max = 120) => {
   if (typeof v !== "string" || !v.trim() || v.length > max) throw new SecurityError("INVALID_PAYLOAD");
   return v.trim();
@@ -103,7 +113,7 @@ function permittedContent(value: unknown): value is string[] {
 
 /** Bounded account aggregates avoid scans, indexes, polling and new AWS resources. */
 export class SecurityApplication {
-  constructor(readonly store: SecurityStore) {}
+  constructor(readonly store: SecurityStore, private mailer?: ContactMailer) {}
   async mutate<T>(owners: string[], action: (docs: AccountDocument[]) => T): Promise<T> {
     for (let attempt = 0; attempt < 4; attempt++) {
       const before = await Promise.all(owners.map(owner => this.store.read(owner)));
@@ -177,13 +187,78 @@ export class SecurityApplication {
       incoming, alerts: s.alerts.map(({ fingerprint: _, ...alert }) => alert), alertSenders: s.alertSenders };
   }
   async contact(owner: string, input: any) {
-    const contact = { id: text(input.id, 160), name: text(input.name), relationship: text(input.relationship) };
+    const contact = { id: text(input.id, 160), name: text(input.name), relationship: text(input.relationship), email: contactEmail(input.email) };
     return this.mutate([owner], ([s]) => {
       active(s);
       const prior = s.contacts.find(r => r.id === contact.id);
-      if (prior) { if (prior.name !== contact.name || prior.relationship !== contact.relationship) throw new SecurityError("CONFLICT", 409); return prior; }
+      if (prior) { if (prior.name !== contact.name || prior.relationship !== contact.relationship || prior.email !== contact.email) throw new SecurityError("CONFLICT", 409); return prior; }
       capacity(s.contacts.length); s.contacts.push(contact); return contact;
     });
+  }
+  async removeContact(owner: string, id: string) {
+    id = text(id, 160);
+    return this.mutate([owner], ([s]) => {
+      active(s);
+      s.contacts = s.contacts.filter(contact => contact.id !== id);
+      return { deleted: true };
+    });
+  }
+  async contactEmailAddress(owner: string, id: string, input: any) {
+    const email = contactEmail(input.email);
+    return this.mutate([owner], ([s]) => {
+      active(s);
+      const contact = s.contacts.find(c => c.id === id);
+      if (!contact) throw new SecurityError("NOT_FOUND", 404);
+      contact.email = email;
+      return contact;
+    });
+  }
+  async emailContact(owner: string, contactId: string, input: any) {
+    if (!this.mailer) throw new SecurityError("EMAIL_NOT_CONFIGURED", 503);
+    const id = text(input.requestId, 160), subject = text(input.subject, 160), message = text(input.message, 5000);
+    if (/[\r\n]/.test(subject)) throw new SecurityError("INVALID_PAYLOAD");
+    const to = emailAddress(input.email);
+    const fingerprint = createHash("sha256").update(JSON.stringify([contactId, to, subject, message])).digest("hex");
+    const reserved = await this.mutate([owner], ([s]) => {
+      active(s);
+      if (!s.email) throw new SecurityError("AUTH_REQUIRED", 401);
+      const contact = s.contacts.find(c => c.id === contactId);
+      if (!contact) throw new SecurityError("NOT_FOUND", 404);
+      if (contact.email !== to) throw new SecurityError("CONTACT_CHANGED", 409);
+      const attempts = s.contactEmails ??= [];
+      const prior = attempts.find(a => a.id === id);
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) throw new SecurityError("CONFLICT", 409);
+        return { fresh: false, attempt: prior, replyTo: s.email };
+      }
+      capacity(attempts.length);
+      if (attempts.filter(a => a.createdAt > Date.now() - 86400000).length >= 10 ||
+          attempts.some(a => a.createdAt > Date.now() - 30000)) throw new SecurityError("EMAIL_RATE_LIMIT", 429);
+      const attempt: ContactEmailAttempt = { id, fingerprint, createdAt: Date.now(), status: "pending" };
+      attempts.push(attempt);
+      return { fresh: true, attempt, replyTo: s.email };
+    });
+    if (!reserved.fresh) {
+      if (reserved.attempt.status === "accepted") return { status: "accepted", messageId: reserved.attempt.messageId };
+      if (reserved.attempt.status === "rejected") throw new SecurityError("EMAIL_SEND_REJECTED", 409);
+      throw new SecurityError("EMAIL_OUTCOME_UNKNOWN", 409);
+    }
+    let messageId: string;
+    try { messageId = await this.mailer.send({ to, replyTo: reserved.replyTo, subject, message }); }
+    catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+      const rejected = !!status && status >= 400 && status < 500 && status !== 408;
+      await this.mutate([owner], ([s]) => { s.contactEmails!.find(a => a.id === id)!.status = rejected ? "rejected" : "unknown"; }).catch(() => {});
+      throw new SecurityError(rejected ? "EMAIL_SEND_REJECTED" : "EMAIL_OUTCOME_UNKNOWN", 502);
+    }
+    // If this write fails, a retry must not send a second copy.
+    try {
+      await this.mutate([owner], ([s]) => {
+        const attempt = s.contactEmails!.find(a => a.id === id)!;
+        attempt.status = "accepted"; attempt.messageId = messageId;
+      });
+    } catch { throw new SecurityError("EMAIL_OUTCOME_UNKNOWN", 502); }
+    return { status: "accepted", messageId };
   }
   async saved(owner: string, input: any, deleting = false) {
     if (!Array.isArray(input.categories) || !input.categories.length || input.categories.length > 2 ||
@@ -265,6 +340,9 @@ export function securityRouter(service: SecurityApplication, authenticate: (toke
   route("get", "/snapshot", async r => ({ ...await service.snapshot(r.identity!.owner), accountDeletionAvailable: deletionEnabled }));
   route("put", "/consent", r => service.preferences(r.identity!.owner, r.body));
   route("post", "/contacts", r => service.contact(r.identity!.owner, r.body));
+  route("delete", "/contacts/:id", r => service.removeContact(r.identity!.owner, String(r.params.id)));
+  route("put", "/contacts/:id/email", r => service.contactEmailAddress(r.identity!.owner, String(r.params.id), r.body));
+  route("post", "/contacts/:id/email", r => service.emailContact(r.identity!.owner, String(r.params.id), r.body));
   route("put", "/saved", r => service.saved(r.identity!.owner, r.body));
   route("delete", "/saved", r => service.saved(r.identity!.owner, r.body, true));
   route("post", "/shares", r => service.createShare(r.identity!.owner, r.body));

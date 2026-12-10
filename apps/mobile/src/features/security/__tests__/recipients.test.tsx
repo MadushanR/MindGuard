@@ -3,6 +3,7 @@ import {
 } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AIProvider } from "../../ai";
 import { RecipientsProvider, useRecipients } from "..";
 import { parseRecipients, recipientRelationshipLabel, RECIPIENT_STORAGE_KEY } from "../recipients";
@@ -30,7 +31,7 @@ test("synthetic fixtures use valid records and display labels for all relationsh
   expect(() => parseRecipients(JSON.stringify({ version: 1, recipients: [samples.records[0], samples.records[0]] }))).toThrow();
   expect(() => parseRecipients(JSON.stringify({ version: 1, recipients: [{ id: "bad", name: " ", relationship: "friend" }] }))).toThrow();
   const record = { ...samples.records[0], email: "discard@example.com", sharing: true };
-  expect(parseRecipients(JSON.stringify({ version: 1, recipients: [record] }))[0]).toEqual(samples.records[0]);
+  expect(parseRecipients(JSON.stringify({ version: 1, recipients: [record] }))[0]).toEqual({ ...samples.records[0], email: "discard@example.com" });
 });
 
 test("a missing recipient key starts empty without writing or seeding samples", async () => {
@@ -46,15 +47,15 @@ test("public add API serializes simultaneous additions and restores them on remo
   await waitFor(() => expect(result.current.ready).toBe(true));
   await act(async () => {
     await Promise.all([
-      result.current.addRecipient({ name: " Alex Demo ", relationship: "friend" }),
-      result.current.addRecipient({ name: "Sam Example", relationship: "family" }),
+      result.current.addRecipient({ name: " Alex Demo ", relationship: "friend", email: "alex@example.test" }),
+      result.current.addRecipient({ name: "Sam Example", relationship: "family", email: "alex@example.test" }),
     ]);
   });
   expect(result.current.recipients.map((r) => r.name)).toEqual(["Alex Demo", "Sam Example"]);
   const raw = await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY);
   expect(parseRecipients(raw!)).toEqual(result.current.recipients);
   expect(await AsyncStorage.getItem("mindguard.synthetic.v1")).toBe("existing AI demo data");
-  await expect(result.current.addRecipient({ name: " ", relationship: "friend" })).rejects.toThrow();
+  await expect(result.current.addRecipient({ name: " ", relationship: "friend", email: "alex@example.test" })).rejects.toThrow();
   await unmount();
   const restored = await renderHook(() => useRecipients(), { wrapper: RecipientsProvider });
   await waitFor(() => expect(restored.result.current.ready).toBe(true));
@@ -66,7 +67,7 @@ test("unreadable records are preserved and cannot be overwritten by adding", asy
   const writes = jest.mocked(AsyncStorage.setItem).mock.calls.length;
   const { result } = await renderHook(() => useRecipients(), { wrapper: RecipientsProvider });
   await waitFor(() => expect(result.current.readError).toBe(true));
-  await expect(result.current.addRecipient({ name: "Alex Demo", relationship: "friend" })).rejects.toThrow();
+  await expect(result.current.addRecipient({ name: "Alex Demo", relationship: "friend", email: "alex@example.test" })).rejects.toThrow();
   expect(await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY)).toBe("invalid saved contacts");
   expect(jest.mocked(AsyncStorage.setItem).mock.calls).toHaveLength(writes);
 });
@@ -87,13 +88,13 @@ test("failed writes keep existing contacts; retry saves exactly one new contact"
   await waitFor(() => expect(result.current.ready).toBe(true));
   jest.spyOn(AsyncStorage, "setItem").mockRejectedValueOnce(new Error("Storage full"));
   await act(async () => {
-    await expect(result.current.addRecipient({ name: "Taylor Demo", relationship: "friend" })).rejects.toThrow();
+    await expect(result.current.addRecipient({ name: "Taylor Demo", relationship: "friend", email: "alex@example.test" })).rejects.toThrow();
   });
   expect(result.current.writeError).toBe(true);
   expect(result.current.recipients).toEqual(samples.records);
   expect(await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY)).toBe(encoded);
   await act(async () => {
-    await result.current.addRecipient({ name: "Taylor Demo", relationship: "friend" });
+    await result.current.addRecipient({ name: "Taylor Demo", relationship: "friend", email: "alex@example.test" });
   });
   expect(result.current.recipients).toHaveLength(4);
   expect(result.current.writeError).toBe(false);
@@ -101,9 +102,11 @@ test("failed writes keep existing contacts; retry saves exactly one new contact"
 
 async function openScreen() {
   await render(
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 } }}>
     <AIProvider>
       <RecipientsProvider><TrustedContactsScreen /></RecipientsProvider>
-    </AIProvider>,
+    </AIProvider>
+    </SafeAreaProvider>,
   );
 }
 
@@ -113,7 +116,7 @@ test("empty state uses requested copy and links to existing routes", async () =>
   expect(screen.getByText(copy.eyebrow)).toBeTruthy();
   expect(screen.getByText(copy.title)).toBeTruthy();
   expect(screen.getByText(copy.emptyDescription)).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText("Add recipient"));
+  await fireEvent.press(screen.getByLabelText("Add trusted contact"));
   expect(router.push).toHaveBeenCalledWith({
     pathname: "/add-recipient", params: { origin: "trusted-contacts" },
   });
@@ -137,4 +140,61 @@ test("read failure shows Retry instead of incorrectly showing an empty circle", 
   await AsyncStorage.setItem(RECIPIENT_STORAGE_KEY, encoded);
   await fireEvent.press(screen.getByLabelText("Retry opening contacts"));
   await waitFor(() => expect(screen.getByText("Alex Demo")).toBeTruthy());
+});
+
+
+test("contact deletion requires confirmation, cancel preserves contacts, and confirm persists removal", async () => {
+  await AsyncStorage.setItem(RECIPIENT_STORAGE_KEY, encoded);
+  await openScreen();
+  await waitFor(() => expect(screen.getByText("Alex Demo")).toBeTruthy());
+  await fireEvent.press(screen.getByLabelText("Delete contact Alex Demo"));
+  expect(parseRecipients((await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY))!)).toHaveLength(3);
+  await fireEvent.press(screen.getByLabelText("Cancel"));
+  expect(screen.getByText("Alex Demo")).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Delete contact Alex Demo"));
+  await fireEvent.press(screen.getByLabelText("Confirm delete"));
+  await waitFor(() => expect(screen.getByText("Trusted contact deleted.")).toBeTruthy());
+  expect(screen.queryByText("Alex Demo")).toBeNull();
+  const remaining = parseRecipients((await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY))!);
+  expect(remaining).toEqual(samples.records.filter(c => c.name !== "Alex Demo"));
+  await cleanup();
+  await openScreen();
+  await waitFor(() => expect(screen.getByLabelText(`Delete contact ${remaining[0].name}`)).toBeTruthy());
+  expect(screen.queryByText("Alex Demo")).toBeNull();
+});
+
+test("failed contact deletion preserves saved contacts and offers a safe retry", async () => {
+  await AsyncStorage.setItem(RECIPIENT_STORAGE_KEY, encoded);
+  await openScreen();
+  await waitFor(() => expect(screen.getByText("Alex Demo")).toBeTruthy());
+  await fireEvent.press(screen.getByLabelText("Delete contact Alex Demo"));
+  jest.spyOn(AsyncStorage, "setItem").mockRejectedValueOnce(new Error("Storage unavailable"));
+  await fireEvent.press(screen.getByLabelText("Confirm delete"));
+  await waitFor(() => expect(screen.getByText(/Could not confirm deletion/)).toBeTruthy());
+  expect(await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY)).toBe(encoded);
+  expect(screen.queryByText("Trusted contact deleted.")).toBeNull();
+  await fireEvent.press(screen.getByLabelText("Confirm delete"));
+  await waitFor(() => expect(screen.getByText("Trusted contact deleted.")).toBeTruthy());
+  expect(parseRecipients((await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY))!)).toHaveLength(2);
+});
+
+test("removal serializes with additions and never overwrites unreadable contact storage", async () => {
+  await AsyncStorage.setItem(RECIPIENT_STORAGE_KEY, encoded);
+  const { result, unmount } = await renderHook(() => useRecipients(), { wrapper: RecipientsProvider });
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  await act(async () => {
+    await Promise.all([
+      result.current.removeRecipient(samples.records[0].id),
+      result.current.addRecipient({ name: "New friend", relationship: "Friend", email: "new@example.test" }),
+    ]);
+  });
+  expect(result.current.recipients).toHaveLength(3);
+  expect(result.current.recipients.some(c => c.id === samples.records[0].id)).toBe(false);
+  expect(result.current.recipients.some(c => c.name === "New friend")).toBe(true);
+  await unmount();
+  await AsyncStorage.setItem(RECIPIENT_STORAGE_KEY, "broken");
+  const broken = await renderHook(() => useRecipients(), { wrapper: RecipientsProvider });
+  await waitFor(() => expect(broken.result.current.readError).toBe(true));
+  await expect(broken.result.current.removeRecipient("any")).rejects.toThrow();
+  expect(await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY)).toBe("broken");
 });

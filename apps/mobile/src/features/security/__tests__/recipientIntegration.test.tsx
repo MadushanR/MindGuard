@@ -44,19 +44,20 @@ async function fillName() {
   await fireEvent.changeText(screen.getByLabelText("Relationship"), "My neighbour");
 }
 
-test("Trusted Contacts entry saves only name and free-text relationship and returns to Screen 12", async () => {
+test("Trusted Contacts entry saves name, email and free-text relationship and returns to Screen 12", async () => {
   mockOrigin = "trusted-contacts";
   await render(<WellnessScreen id={20} />, { wrapper: Wrapper });
   await waitFor(() => expect(screen.getByLabelText("Save recipient").props.accessibilityState.disabled).toBe(false));
-  expect(screen.queryByLabelText("Email")).toBeNull();
+  expect(screen.getByLabelText("Email")).toBeTruthy();
   await fireEvent.press(screen.getByLabelText("Save recipient"));
   expect(screen.getByText("Enter a full name.")).toBeTruthy();
   expect(router.replace).not.toHaveBeenCalled();
   await fillName();
+  if (mockOrigin === "trusted-contacts") await fireEvent.changeText(screen.getByLabelText("Email"), "alex@example.test");
   await fireEvent.press(screen.getByLabelText("Save recipient"));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/trusted-contacts"));
   const contacts = parseRecipients((await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY))!);
-  expect(contacts).toEqual([{ id: expect.any(String), name: "Alex Demo", relationship: "My neighbour" }]);
+  expect(contacts).toEqual([{ id: expect.any(String), name: "Alex Demo", email: "alex@example.test", relationship: "My neighbour" }]);
 });
 
 test("trusted save failure keeps the draft for retry without a duplicate", async () => {
@@ -64,6 +65,7 @@ test("trusted save failure keeps the draft for retry without a duplicate", async
   await render(<WellnessScreen id={20} />, { wrapper: Wrapper });
   await waitFor(() => expect(screen.getByLabelText("Save recipient").props.accessibilityState.disabled).toBe(false));
   await fillName();
+  if (mockOrigin === "trusted-contacts") await fireEvent.changeText(screen.getByLabelText("Email"), "alex@example.test");
   const failure = jest.mocked(AsyncStorage.setItem).mockImplementation((key, value) =>
     key === RECIPIENT_STORAGE_KEY ? Promise.reject(new Error("Full")) : originalWrite(key, value),
   );
@@ -81,6 +83,7 @@ test("cancel from Trusted Contacts adds no record", async () => {
   mockOrigin = "trusted-contacts";
   await render(<WellnessScreen id={20} />, { wrapper: Wrapper });
   await fillName();
+  if (mockOrigin === "trusted-contacts") await fireEvent.changeText(screen.getByLabelText("Email"), "alex@example.test");
   await fireEvent.press(screen.getByLabelText("Cancel"));
   expect(router.replace).toHaveBeenCalledWith("/trusted-contacts");
   expect(await AsyncStorage.getItem(RECIPIENT_STORAGE_KEY)).toBeNull();
@@ -89,6 +92,7 @@ test("cancel from Trusted Contacts adds no record", async () => {
 test("Settings entry still requires email, stays session-only, and returns to Settings", async () => {
   await render(<WellnessScreen id={20} />, { wrapper: Wrapper });
   await fillName();
+  if (mockOrigin === "trusted-contacts") await fireEvent.changeText(screen.getByLabelText("Email"), "alex@example.test");
   await fireEvent.press(screen.getByLabelText("Save recipient"));
   expect(screen.getByText("Enter a valid email address.")).toBeTruthy();
   expect(router.replace).not.toHaveBeenCalled();
@@ -103,6 +107,7 @@ test("Share entry keeps automatic destination selection and email duplicate vali
   await fireEvent.press(screen.getByLabelText("Add recipient"));
   await view.rerender(<WellnessScreen id={20} />);
   await fillName();
+  if (mockOrigin === "trusted-contacts") await fireEvent.changeText(screen.getByLabelText("Email"), "alex@example.test");
   await fireEvent.changeText(screen.getByLabelText("Email"), "alex@example.com");
   await fireEvent.press(screen.getByLabelText("Save recipient"));
   expect(router.replace).toHaveBeenCalledWith("/export-share");
@@ -111,6 +116,7 @@ test("Share entry keeps automatic destination selection and email duplicate vali
   await fireEvent.press(screen.getByLabelText("Add recipient"));
   await view.rerender(<WellnessScreen id={20} />);
   await fillName();
+  if (mockOrigin === "trusted-contacts") await fireEvent.changeText(screen.getByLabelText("Email"), "alex@example.test");
   await fireEvent.changeText(screen.getByLabelText("Email"), "ALEX@example.com");
   await fireEvent.press(screen.getByLabelText("Save recipient"));
   expect(screen.getByText("This email is already a recipient.")).toBeTruthy();

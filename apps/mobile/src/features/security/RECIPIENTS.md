@@ -1,5 +1,16 @@
 # Trusted Contacts integration
 
+Current email upgrade: contacts also store an email address and signed-in users
+can compose/review a direct email from each card. Existing name/relationship-only
+contacts remain readable and have Add email. See [contact email setup](../../../../../docs/CONTACT-EMAIL.md)
+for SES configuration, delivery limits and the separation from in-app alerts.
+The original integration notes below predate this upgrade.
+
+Delete contact now asks for confirmation and removes that account/local record
+persistently. Deletion is serialized with local additions, preserves records on
+write failure, and is retryable. Deleting an account-owned contact uses the authenticated
+`DELETE /contacts/:id` endpoint; it never changes sharing or alert permissions.
+
 > Configured account mode now uses the authenticated security backend for
 > name/relationship records. The original local synthetic store is preserved and
 > is not migrated into an account. Sharing recipients and alert permissions remain
@@ -36,11 +47,10 @@ and exposes `restoreRecipients()` for a read retry. It does not touch the AI
 storage key, create an account identity, enable consent, invite anyone, or share.
 Use synthetic names only; storage is the existing unencrypted local prototype.
 
-This screen has no removal/reset UI. Existing AI demo reset/scenario loading
-also clears the wellness session, but does not clear persistent contacts. Future Screen 17
-or whole-profile deletion must explicitly coordinate recipient deletion and its
-confirmation; do not implement it by clearing all AsyncStorage. No deletion or
-retention rules have changed in this implementation.
+Individual contact removal is available through the confirmed Delete contact
+action. There is no bulk reset. Existing AI demo reset/scenario loading clears
+the wellness session but does not clear persistent contacts. Contact deletion
+never clears all AsyncStorage or changes unrelated records.
 
 Editable display copy is in `packages/fixtures/security/trusted-contacts.json`.
 `trusted-recipients.json` contains synthetic preview/test records for the three
