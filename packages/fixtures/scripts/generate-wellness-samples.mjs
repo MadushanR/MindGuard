@@ -16,8 +16,13 @@ const require = createRequire(import.meta.url);
 const { classifyWellnessSamples, summarize } = require("../wellness-samples.cjs");
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, "..", "wellness", "samples.json");
+const OUT_OBSERVATIONS = join(here, "..", "wellness", "sample-observations.json");
 
 const SEED = 20261208;
+// Separate streams, so adding previous weeks and observations leaves this week's values unchanged.
+const PREVIOUS_WEEK_SEED = SEED + 1;
+const OBSERVATION_SEED = SEED + 2;
+const WEEK = 7 * 1440;
 const PARAMS = {
   steps: { mean: 7500, sd: 1800, weekendShift: 1200, min: 800 },
   sleep: { mean: 7.2, sd: 0.6, step: 0.25, min: 4.5, max: 9.5 },
@@ -77,9 +82,19 @@ function daytimeHeart(rand, prefix, resting, days) {
   return out;
 }
 const byTime = (a, b) => a.offsetMinutes - b.offsetMinutes || a.id.localeCompare(b.id);
+const shift = (samples, minutes) => samples.map((s) => ({ ...s, offsetMinutes: s.offsetMinutes + minutes }));
+
+/** A complete, ordinary week immediately before the scenario week (negative offsets). */
+function previousWeek(prand, prefix, withDaytime = true) {
+  const days = [0, 1, 2, 3, 4, 5, 6];
+  const { out, resting } = dailyRecords(prand, `${prefix}-prev`, days);
+  return shift([...out, ...(withDaytime ? daytimeHeart(prand, `${prefix}-prev`, resting, days) : [])], -WEEK);
+}
+const PREVIOUS_WEEK_COUNT = 21 + 56;
 
 function build() {
   const rand = rng(SEED);
+  const prand = rng(PREVIOUS_WEEK_SEED);
   const scenarios = [];
   const add = (s) => scenarios.push({ ...s, samples: s.samples.sort(byTime) });
   const allDays = [0, 1, 2, 3, 4, 5, 6];
@@ -93,8 +108,8 @@ function build() {
       jira: ["PMP-27", "PMP-12", "PMP-124"],
       sourceState: "connected",
       evaluatedAtOffsetMinutes: at(6, 23, 59),
-      expect: { accepted: 21 + 56, flagged: 0, rejected: 0 },
-      samples: [...out, ...daytimeHeart(rand, "normal", resting, allDays)],
+      expect: { accepted: PREVIOUS_WEEK_COUNT + 21 + 56, flagged: 0, rejected: 0 },
+      samples: [...previousWeek(prand, "normal"), ...out, ...daytimeHeart(rand, "normal", resting, allDays)],
     });
   }
   {
@@ -112,8 +127,8 @@ function build() {
       jira: ["PMP-244", "PMP-242", "PMP-170"],
       sourceState: "connected",
       evaluatedAtOffsetMinutes: at(6, 23, 59),
-      expect: { accepted: 21 + hr.length + 3, flagged: 0, rejected: 0 },
-      samples: [...out, ...hr, ...cluster],
+      expect: { accepted: PREVIOUS_WEEK_COUNT + 21 + hr.length + 3, flagged: 0, rejected: 0 },
+      samples: [...previousWeek(prand, "elevated"), ...out, ...hr, ...cluster],
     });
   }
   {
@@ -126,8 +141,8 @@ function build() {
       jira: ["PMP-12", "PMP-27"],
       sourceState: "connected",
       evaluatedAtOffsetMinutes: at(6, 23, 59),
-      expect: { accepted: 21 - 3 + 56, flagged: 0, rejected: 0 },
-      samples: [...out, ...daytimeHeart(rand, "missing", resting, allDays)],
+      expect: { accepted: PREVIOUS_WEEK_COUNT + 21 - 3 + 56, flagged: 0, rejected: 0 },
+      samples: [...previousWeek(prand, "missing"), ...out, ...daytimeHeart(rand, "missing", resting, allDays)],
     });
   }
   {
@@ -139,8 +154,8 @@ function build() {
       jira: ["PMP-27", "PMP-170", "PMP-162"],
       sourceState: "connected",
       evaluatedAtOffsetMinutes: at(6, 20),
-      expect: { accepted: 6 + 16, flagged: 0, rejected: 0 },
-      samples: [...out, ...daytimeHeart(rand, "stale", resting, [0, 1])],
+      expect: { accepted: PREVIOUS_WEEK_COUNT + 6 + 16, flagged: 0, rejected: 0 },
+      samples: [...previousWeek(prand, "stale"), ...out, ...daytimeHeart(rand, "stale", resting, [0, 1])],
     });
   }
   {
@@ -157,8 +172,8 @@ function build() {
       jira: ["PMP-170", "PMP-178"],
       sourceState: "connected",
       evaluatedAtOffsetMinutes: at(6, 23, 59),
-      expect: { accepted: 21 + 54, flagged: 2, rejected: 0 },
-      samples: [...out, ...hr],
+      expect: { accepted: PREVIOUS_WEEK_COUNT + 21 + 54, flagged: 2, rejected: 0 },
+      samples: [...previousWeek(prand, "noisy"), ...out, ...hr],
     });
   }
   add({
@@ -206,6 +221,9 @@ function build() {
     samples: [],
   });
 
+  // Previous week for the original demo week (wearable.json holds only this week).
+  const demoPreviousWeek = previousWeek(prand, "demo", false).sort(byTime);
+
   // Fail generation if any scenario disagrees with its declared expectation.
   for (const s of scenarios) {
     const got = summarize(classifyWellnessSamples(s.samples));
@@ -215,21 +233,74 @@ function build() {
   return {
     generator: { script: "packages/fixtures/scripts/generate-wellness-samples.mjs", version: 1, seed: SEED },
     source: { id: "synthetic-demo-watch", label: "Simulated demo watch", synthetic: true },
-    timeBase: "offsetMinutes counts from the scenario week's local Monday 00:00",
+    timeBase: "offsetMinutes counts from the scenario week's local Monday 00:00; negative offsets are the week before",
+    demoPreviousWeek: {
+      purpose: "Last week for the original demo week in wearable.json: daily steps, sleep and resting heart rate.",
+      samples: demoPreviousWeek,
+    },
     scenarios,
   };
 }
 
-const text = JSON.stringify(build(), null, 2) + "\n";
-if (process.argv.includes("--check")) {
-  let current = "";
-  try { current = readFileSync(OUT, "utf8"); } catch {}
-  if (current.replace(/\r\n/g, "\n") !== text) {
-    console.error("wellness/samples.json is out of date. Run: npm run generate:wellness");
-    process.exit(1);
+// Synthetic conversation observations for the Trends emotional-patterns view: this week and
+// last week. Display-only samples; they never enter a user's saved observations.
+const EMOTIONS = ["Calm", "Hopeful", "Tense", "Low"];
+function pick(rand, weights) {
+  let roll = rand() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < weights.length; i++) if ((roll -= weights[i]) < 0) return i;
+  return weights.length - 1;
+}
+function buildObservations() {
+  const rand = rng(OBSERVATION_SEED);
+  const observations = [];
+  for (let day = -7; day < 7; day++) {
+    const weekday = (day + 7) % 7;
+    // A mild mid-week dip, so the weekly chart has a visible pattern.
+    const weights = weekday === 2 || weekday === 3 ? [2, 1.5, 4.5, 2] : [4, 3, 1.5, 1.5];
+    const count = 1 + Math.floor(rand() * 3);
+    const times = Array.from({ length: count }, () => at(day, 9 + Math.floor(rand() * 13), Math.floor(rand() * 60))).sort((a, b) => a - b);
+    times.forEach((offsetMinutes, i) => {
+      const predictedLabel = EMOTIONS[pick(rand, weights)];
+      const source = rand() < 0.7 ? "Chat" : "Voice tone";
+      const confidence = Math.round((0.5 + rand() * 0.35) * 100) / 100;
+      const roll = rand();
+      const status = roll < 0.15 ? "Confirmed" : roll < 0.25 ? "Corrected" : "Estimated";
+      const correctedLabel = status === "Corrected" ? EMOTIONS.filter((e) => e !== predictedLabel)[Math.floor(rand() * 3)] : undefined;
+      observations.push({
+        id: `sample-obs-${day < 0 ? "prev" : "this"}-d${weekday}-${i + 1}`,
+        source,
+        predictedLabel,
+        ...(correctedLabel ? { correctedLabel } : {}),
+        confidence,
+        status,
+        offsetMinutes,
+      });
+    });
   }
-  console.log("wellness/samples.json matches the generator.");
-} else {
-  writeFileSync(OUT, text);
-  console.log(`Wrote ${OUT}`);
+  return {
+    generator: { script: "packages/fixtures/scripts/generate-wellness-samples.mjs", version: 1, seed: OBSERVATION_SEED },
+    synthetic: true,
+    timeBase: "offsetMinutes counts from the current week's local Monday 00:00; negative offsets are last week",
+    observations,
+  };
+}
+
+const outputs = [
+  ["wellness/samples.json", OUT, build()],
+  ["wellness/sample-observations.json", OUT_OBSERVATIONS, buildObservations()],
+];
+for (const [name, file, data] of outputs) {
+  const text = JSON.stringify(data, null, 2) + "\n";
+  if (process.argv.includes("--check")) {
+    let current = "";
+    try { current = readFileSync(file, "utf8"); } catch {}
+    if (current.replace(/\r\n/g, "\n") !== text) {
+      console.error(`${name} is out of date. Run: npm run generate:wellness`);
+      process.exit(1);
+    }
+    console.log(`${name} matches the generator.`);
+  } else {
+    writeFileSync(file, text);
+    console.log(`Wrote ${file}`);
+  }
 }

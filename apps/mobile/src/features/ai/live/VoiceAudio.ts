@@ -1,6 +1,7 @@
 import type * as AudioAPI from "react-native-audio-api";
 import type { VoiceAudioPort } from "./VoiceSessionController";
 import { decodePcm16, encodePcm16, SpeechActivity } from "./pcm";
+import { PlaybackLevel } from "./outputLevel";
 
 // Native audio sessions are process-wide; a fresh adapter must wait for prior OS cleanup.
 let nativeCleanup: Promise<unknown> = Promise.resolve();
@@ -11,6 +12,7 @@ export class VoiceAudio implements VoiceAudioPort {
   private context: AudioAPI.AudioContext | null = null;
   private playback: AudioAPI.AudioBufferSourceNode | null = null;
   private finishPlayback: (() => void) | null = null;
+  private level = new PlaybackLevel();
   private release: Promise<unknown> = Promise.resolve();
   private starting: Promise<unknown> | null = null;
   private interruptions: { remove(): void } | null = null;
@@ -105,8 +107,10 @@ export class VoiceAudio implements VoiceAudioPort {
         source.disconnect();
         this.playback = null;
         this.finishPlayback = null;
+        this.level.stop();
         resolve();
       };
+      this.level.start(samples, sampleRate, context.currentTime);
       source.start();
     });
   }
@@ -114,8 +118,14 @@ export class VoiceAudio implements VoiceAudioPort {
     const source = this.playback;
     this.playback = null;
     if (source) { source.onended = null; source.stop(); source.disconnect(); }
+    this.level.stop();
     this.finishPlayback?.();
     this.finishPlayback = null;
+  }
+  /** RMS of the reply playing now (0 when silent), for the orb animation only. */
+  outputLevel() {
+    const context = this.context;
+    return context ? this.level.at(context.currentTime) : 0;
   }
   dispose() {
     this.stopCapture();

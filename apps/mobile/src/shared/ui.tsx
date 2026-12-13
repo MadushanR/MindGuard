@@ -1,4 +1,4 @@
-import { useEffect, useState, type PropsWithChildren, type Ref, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type PropsWithChildren, type Ref, type ComponentRef } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -21,6 +21,15 @@ import { createThemedStyles, useTheme } from "./theme";
 import icons from "./icons.json";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBrowserLayout } from "./responsive";
+import { ZenOrbArt } from "./ZenOrbArt";
+import {
+  BREATH_SCALE,
+  breathDuration,
+  levelToScale,
+  orbMotion,
+  smoothLevel,
+  speakingFallbackLevel,
+} from "./zenOrbMotion";
 export type IconName = keyof typeof icons;
 export function Icon({
   name,
@@ -172,6 +181,18 @@ export function Intro({
       <Copy kind="muted">{description}</Copy>
     </View>
   );
+}
+/**
+ * Message boxes on web: Enter sends and Shift+Enter starts a new line.
+ * Phone keyboards keep Return for new lines, as most mobile chat apps do.
+ */
+export function isSendKey(event: Parameters<NonNullable<TextInputProps["onKeyPress"]>>[0]) {
+  if (Platform.OS !== "web") return false;
+  const key = event.nativeEvent as { key: string; shiftKey?: boolean; isComposing?: boolean };
+  // Leave Shift+Enter and IME composition (e.g. Japanese input) alone.
+  if (key.key !== "Enter" || key.shiftKey || key.isComposing) return false;
+  event.preventDefault();
+  return true;
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   const { colors, styles } = useTheme();
@@ -357,18 +378,10 @@ export function EmotionBadge({
     </View>
   );
 }
-export function ZenOrb({
-  state = "ready",
-  compact = false,
-}: {
-  state?: string;
-  compact?: boolean;
-}) {
-  const { colors } = useTheme();
-  const { model } = useAI(),
-    [systemReduced, setSystemReduced] = useState(true),
-    [phase] = useState(() => new Animated.Value(0));
-  const reduced = systemReduced || model.saved.preferences.reducedMotion;
+/** True when the system or the in-app preference asks for reduced motion (assumed until known). */
+export function useReducedMotion() {
+  const { model } = useAI();
+  const [systemReduced, setSystemReduced] = useState(true);
   useEffect(() => {
     let mounted = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
@@ -383,92 +396,90 @@ export function ZenOrb({
       sub.remove();
     };
   }, []);
+  return systemReduced || model.saved.preferences.reducedMotion;
+}
+/**
+ * Zen's glass orb. It breathes slowly while idle or listening and, while Zen is
+ * speaking, grows with the loudness `outputLevel` reports each frame (or a
+ * speech-like pulse when that returns null). Reduced motion keeps it still.
+ */
+export function ZenOrb({
+  state = "ready",
+  compact = false,
+  fill = false,
+  outputLevel,
+}: {
+  state?: string;
+  compact?: boolean;
+  /** Fill the parent's box instead of using a fixed size. */
+  fill?: boolean;
+  outputLevel?: () => number | null;
+}) {
+  const reduced = useReducedMotion(),
+    [breath] = useState(() => new Animated.Value(0)),
+    [voice] = useState(() => new Animated.Value(1)),
+    [scale] = useState(() =>
+      Animated.multiply(
+        voice,
+        breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + BREATH_SCALE] }),
+      ),
+    ),
+    levelSource = useRef(outputLevel);
   useEffect(() => {
-    phase.setValue(0);
-    if (
-      reduced ||
-      ["muted", "stopped", "reconnecting", "error"].includes(state)
-    )
-      return;
-    const duration =
-      state === "speaking"
-        ? 750
-        : state === "processing"
-          ? 1200
-          : state === "listening"
-            ? 2000
-            : 3000;
+    levelSource.current = outputLevel;
+  });
+  const motion = orbMotion(state, reduced);
+  useEffect(() => {
+    breath.setValue(0);
+    if (motion !== "breathe") return;
+    const duration = breathDuration(state);
+    const useNativeDriver = Platform.OS !== "web";
     const animation = Animated.loop(
       Animated.sequence([
-        Animated.timing(phase, {
-          toValue: 1,
-          duration,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(phase, {
-          toValue: 0,
-          duration,
-          useNativeDriver: Platform.OS !== "web",
-        }),
+        Animated.timing(breath, { toValue: 1, duration, useNativeDriver }),
+        Animated.timing(breath, { toValue: 0, duration, useNativeDriver }),
       ]),
     );
     animation.start();
     return () => animation.stop();
-  }, [reduced, state, phase]);
+  }, [motion, state, breath]);
+  useEffect(() => {
+    voice.setValue(1);
+    if (motion !== "speak") return;
+    const started = Date.now();
+    let level = 0,
+      frame = requestAnimationFrame(function follow() {
+        const measured = levelSource.current?.() ?? null;
+        level = smoothLevel(level, measured ?? speakingFallbackLevel(Date.now() - started));
+        voice.setValue(levelToScale(level));
+        frame = requestAnimationFrame(follow);
+      });
+    return () => {
+      cancelAnimationFrame(frame);
+      voice.setValue(1);
+    };
+  }, [motion, voice]);
   const size = compact ? 48 : 178;
   return (
     <View
+      testID="zen-orb"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={{
-        height: size + (compact ? 0 : 54),
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      style={
+        fill
+          ? { width: "100%", height: "100%" }
+          : { height: size + (compact ? 0 : 54), alignItems: "center", justifyContent: "center" }
+      }
     >
       <Animated.View
+        testID="zen-orb-body"
         style={{
-          width: size,
-          height: size,
-          borderRadius: size,
-          backgroundColor: colors.sage,
-          alignItems: "center",
-          justifyContent: "center",
-          transform: [
-            {
-              scale: phase.interpolate({
-                inputRange: [0, 1],
-                outputRange: [1, 1.07],
-              }),
-            },
-          ],
+          width: fill ? "100%" : size,
+          height: fill ? "100%" : size,
+          transform: [{ scale }],
         }}
       >
-        <View
-          style={{
-            width: size * 0.82,
-            height: size * 0.82,
-            borderRadius: size,
-            backgroundColor: colors["orb-middle"],
-            alignItems: "center",
-            justifyContent: "center",
-            borderWidth: compact ? 0 : 8,
-            borderColor: colors["orb-border"],
-          }}
-        >
-          <View
-            style={{
-              width: size * 0.58,
-              height: size * 0.58,
-              borderRadius: size,
-              backgroundColor: colors["orb-center"],
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name="leaf" size={compact ? 19 : 44} color={colors.teal} />
-          </View>
-        </View>
+        <ZenOrbArt size={fill ? "100%" : size} live={motion !== "static"} />
       </Animated.View>
     </View>
   );

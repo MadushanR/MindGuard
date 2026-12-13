@@ -3,7 +3,7 @@ import { AppState, Platform, View } from "react-native";
 import * as Linking from "expo-linking";
 import { wellnessResources } from "@mindguard/fixtures";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import type { ScreenId } from "@mindguard/contracts";
+import type { Observation, ScreenId } from "@mindguard/contracts";
 import Svg, { Path } from "react-native-svg";
 import { useBrowserLayout } from "../../shared/responsive";
 import { Page } from "../../shared/Page";
@@ -36,6 +36,16 @@ import {
   recipientErrors,
   useWellness,
 } from "./state";
+import {
+  DEMO_WEEK,
+  dailyAverage,
+  datasets,
+  formatOffset,
+  isSampleObservation,
+  rejectionText,
+  sampleObservations,
+  weekOf,
+} from "./samples";
 import { destinationText, sharePeriod, type SharePreview } from "./sharing";
 import { useShareWorkflow } from "./useShareWorkflow";
 import { useSecuritySessionOptional } from "../security/SecuritySessionProvider";
@@ -46,25 +56,55 @@ function Link({ id, label }: { id: ScreenId; label?: string }) {
     <MenuRow label={label ?? destination(id).title} onPress={() => go(id)} />
   );
 }
-function Summary() {
+/** Why a metric shows no records on Trends, when it doesn't. */
+function hiddenReason(paused: boolean, period: Period) {
+  return paused
+    ? "Hidden while wearable sync is paused."
+    : period === "Last week"
+      ? "No records for last week in the selected sample scenario."
+      : "No records from this source in the selected sample scenario.";
+}
+function Summary({ period }: { period: Period }) {
   const w = useWellness();
+  const week = weekOf(w.dataset, period);
+  const demo = w.dataset.id === DEMO_WEEK;
   return (
     <Card soft>
       <Copy kind="heading">Weekly wellness overview</Copy>
       <Copy kind="caption">
-        Demo week · Monday–Sunday · synthetic wearable records
+        {`${demo ? "Demo week" : `Sample scenario · ${w.dataset.title}`} · ${period} · Monday–Sunday · synthetic wearable records`}
       </Copy>
-      {metrics.map((m) => (
-        <View key={m}>
-          <Copy>{metricInfo[m].label}</Copy>
-          <Copy kind="muted">
-            {w.available(m)
-              ? `${(metricInfo[m].values.reduce((a, b) => a + b, 0) / 7).toFixed(m === "steps" ? 0 : 1)} ${metricInfo[m].unit} daily average`
-              : "Unavailable — connect, allow access, and sync to view demo records."}
-          </Copy>
-        </View>
-      ))}
+      {metrics.map((m) => {
+        const records = week.records[m];
+        const avg = dailyAverage(records);
+        return (
+          <View key={m}>
+            <Copy>{records.label}</Copy>
+            <Copy kind="muted">
+              {w.visible(m, period) && avg
+                ? `${avg.average.toFixed(m === "steps" ? 0 : 1)} ${records.unit} daily average${avg.days < 7 ? ` over ${avg.days} of 7 days` : ""}`
+                : hiddenReason(w.paused, period)}
+            </Copy>
+          </View>
+        );
+      })}
+      {week.lastReading !== null && !w.paused ? (
+        <Copy kind="caption">Last reading: {formatOffset(week.lastReading)}</Copy>
+      ) : null}
       <Link id={10} label="Manage data sources" />
+    </Card>
+  );
+}
+/** Read-only card for a synthetic observation: it is not the user's data, so it has no actions. */
+function SampleObservationCard({ observation }: { observation: Observation }) {
+  const label = observation.correctedLabel ?? observation.predictedLabel;
+  return (
+    <Card soft>
+      <Copy kind="caption">Sample · synthetic, not from your conversations</Copy>
+      <Copy kind="heading">{label}</Copy>
+      <Copy kind="muted">
+        {`${observation.source} · ${Math.round(observation.confidence * 100)}% confidence · ${observation.status}${observation.correctedLabel ? ` (estimated ${observation.predictedLabel})` : ""}`}
+      </Copy>
     </Card>
   );
 }
@@ -111,7 +151,15 @@ export function TrendsScreen() {
     return () => { clearTimeout(pending); clearInterval(timer); subscription.remove(); };
   }, [ai.observations]);
   const boundaries = weekDays(clock, period);
-  const observations = visibleObservations(ai.observations, ai.consent, clock, period, filter);
+  const thisWeekStart = weekDays(clock, "This week")[0];
+  const samples = w.showSampleObservations
+    ? sampleObservations(thisWeekStart).filter(
+        (o) => o.createdAt >= boundaries[0] && o.createdAt < boundaries[7] && o.createdAt <= clock &&
+          (filter === "All" || o.source === filter),
+      )
+    : [];
+  const observations = [...visibleObservations(ai.observations, ai.consent, clock, period, filter), ...samples];
+  const week = weekOf(w.dataset, period);
   const recent = day === null ? observations : observations.filter((o) => o.createdAt >= boundaries[day] && o.createdAt < boundaries[day + 1]);
   return (
     <Page>
@@ -131,48 +179,80 @@ export function TrendsScreen() {
           />
         ))}
       </View>
-      {period === "This week" ? (
-        <Summary />
-      ) : (
-        <Notice>No wearable records for last week.</Notice>
-      )}
+      <Summary period={period} />
       <Card>
         <Copy kind="heading">Daily wearable records</Copy>
         <Copy kind="caption">
-          Synthetic demo week; values are not live measurements.
+          {w.dataset.id === DEMO_WEEK
+            ? "Synthetic demo week; values are not live measurements."
+            : `Synthetic sample scenario (${w.dataset.title}); values are not live measurements.`}
         </Copy>
-        {metrics.map((m) => (
-          <View key={m} style={styles.stack}>
-            <Copy>{metricInfo[m].label}</Copy>
-            {period === "This week" && w.available(m) ? (
-              metricInfo[m].values.map((v, i) => (
-                <View key={i} style={{ gap: 4 }}>
-                  <Copy kind="caption">
-                    {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]} · {v}{" "}
-                    {metricInfo[m].unit}
-                  </Copy>
-                  <View
-                    accessible={false}
-                    style={{
-                      height: 7,
-                      borderRadius: 4,
-                      width: `${(v / Math.max(...metricInfo[m].values)) * 100}%`,
-                      backgroundColor: colors.teal,
-                    }}
-                  />
+        {metrics.map((m) => {
+          const records = week.records[m];
+          const peak = Math.max(...records.values.map((v) => v ?? 0));
+          const heart = m === "heart" ? week.daytimeHeart : null;
+          return (
+            <View key={m} style={styles.stack}>
+              <Copy>{records.label}</Copy>
+              {w.visible(m, period) ? (
+                records.values.map((v, i) => (
+                  <View key={i} style={{ gap: 4 }}>
+                    <Copy kind="caption">
+                      {v === null
+                        ? `${days[i]} · No record`
+                        : `${days[i]} · ${v} ${records.unit}${records.flagged[i] ? " · low quality" : ""}`}
+                    </Copy>
+                    {v === null ? null : (
+                      <View
+                        accessible={false}
+                        style={{
+                          height: 7,
+                          borderRadius: 4,
+                          width: `${peak ? (v / peak) * 100 : 0}%`,
+                          backgroundColor: colors.teal,
+                          opacity: records.flagged[i] ? 0.45 : 1,
+                        }}
+                      />
+                    )}
+                  </View>
+                ))
+              ) : (
+                <Copy kind="muted">{hiddenReason(w.paused, period)}</Copy>
+              )}
+              {heart && w.visible(m, period) ? (
+                <View style={{ gap: 4 }}>
+                  <Copy>Daytime heart readings</Copy>
+                  {heart.map((d, i) => (
+                    <Copy key={i} kind="caption">
+                      {d === null
+                        ? `${days[i]} · No readings`
+                        : `${days[i]} · ${d.min === d.max ? d.min : `${d.min}–${d.max}`} bpm · ${d.count} ${d.count === 1 ? "reading" : "readings"}${d.flagged ? ` · ${d.flagged} low quality` : ""}`}
+                    </Copy>
+                  ))}
                 </View>
-              ))
-            ) : (
-              <Copy kind="muted">No available records.</Copy>
-            )}
-          </View>
-        ))}
+              ) : null}
+            </View>
+          );
+        })}
+        {period === "This week" && !w.paused && w.dataset.rejected.length ? (
+          <Notice>
+            {`Records not used (${w.dataset.rejected.length}): ${w.dataset.rejected
+              .map((r) => `${r.metric} · ${rejectionText[r.reason]}`)
+              .join("; ")}.`}
+          </Notice>
+        ) : null}
       </Card>
       <Copy kind="heading">Emotional patterns</Copy>
       <Copy kind="muted">
         Inferred observations from conversations, not wearable measurements or
         diagnoses.
       </Copy>
+      {samples.length ? (
+        <Notice>
+          Includes synthetic sample observations, marked “Sample”. They are not from your
+          conversations and are never saved. Turn them off in Wellness data sources.
+        </Notice>
+      ) : null}
       {!ai.consent.chatObservations || !ai.consent.tone ? (
         <Notice>
           Some observation sources are disabled. Existing saved observations
@@ -200,7 +280,7 @@ export function TrendsScreen() {
               <Copy kind="caption">
                 {new Date(o.createdAt).toLocaleString()}
               </Copy>
-              <ObservationCard observation={o} />
+              {isSampleObservation(o) ? <SampleObservationCard observation={o} /> : <ObservationCard observation={o} />}
             </View>
           ))
       ) : (
@@ -272,7 +352,34 @@ export function SourcesScreen() {
         </Copy>
       </Card>
       <Card>
+        <Copy kind="heading">Sample scenario</Copy>
+        <Copy kind="caption">
+          Choose which synthetic data the demo watch supplies. Synthetic test data, not real health records.
+        </Copy>
+        <View style={styles.row}>
+          {datasets.map((d) => (
+            <Button
+              key={d.id}
+              label={d.title}
+              kind={w.dataset.id === d.id ? "primary" : "secondary"}
+              selected={w.dataset.id === d.id}
+              onPress={() => w.setDataset(d.id)}
+            />
+          ))}
+        </View>
+        <Copy kind="muted">{w.dataset.purpose}</Copy>
+        {w.dataset.sourceState !== "connected" ? (
+          <Notice>This scenario simulates a disconnected source, so it supplies no records.</Notice>
+        ) : null}
+      </Card>
+      <Card>
         <Copy kind="heading">Conversation observations</Copy>
+        <Toggle
+          label="Show synthetic sample observations"
+          description="Adds labelled, display-only sample observations to Trends for this week and last week. They are never saved."
+          value={w.showSampleObservations}
+          onChange={w.setShowSampleObservations}
+        />
         <Toggle
           label="Chat emotion observations"
           value={ai.consent.chatObservations}
@@ -524,16 +631,23 @@ export function ShareScreen() {
       </Card>
       <Card>
         <Copy kind="heading">Select wellness records</Copy>
-        <Copy kind="caption">{sharePeriod}</Copy>
+        <Copy kind="caption">
+          {w.dataset.id === DEMO_WEEK ? sharePeriod : `Sample scenario · ${w.dataset.title} · Monday–Sunday`}
+        </Copy>
         {metrics.map((m) => (
           <Toggle
             key={m}
             label={metricInfo[m].label}
-            description={
-              w.available(m)
-                ? "Includes seven daily values and their average."
-                : "Unavailable. Connect, allow access, and sync first."
-            }
+            description={(() => {
+              const present = dailyAverage(w.dataset.records[m])?.days ?? 0;
+              return w.available(m)
+                ? present === 7
+                  ? "Includes seven daily values and their average."
+                  : `Includes ${present} of 7 daily values and their average; missing days show as a dash.`
+                : w.permitted(m)
+                  ? "No records for this metric in the selected sample scenario."
+                  : "Unavailable. Connect, allow access, and sync first.";
+            })()}
             disabled={!w.available(m)}
             value={w.available(m) && w.selected.includes(m)}
             onChange={(v) => {

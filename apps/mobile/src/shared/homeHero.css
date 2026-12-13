@@ -1,0 +1,13 @@
+.zen-portal-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,56px);align-items:center;min-height:clamp(360px,31vw,540px);padding:clamp(26px,4vw,80px) clamp(16px,3.4vw,72px);overflow:hidden;color:#f4f8f5;background-color:#16191c;background-position:center;background-size:cover;background-repeat:no-repeat}
+.zen-portal-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b0d0ff0 0,#0b0d0fc2 34%,#0b0d0f33 66%,#0b0d0f59 100%)}
+.zen-portal-copy p:first-child{font-size:clamp(18px,1.7vw,26px);font-weight:600;color:#d6e4dc}
+.zen-portal-copy h1{font-size:clamp(38px,4.2vw,72px);line-height:1.06;letter-spacing:-.045em;margin:10px 0;color:#f6faf7}
+.zen-portal-copy p{font-size:clamp(16px,1.2vw,20px);color:#cbd9d1;max-width:34em}
+.zen-portal-hero .zen-actions button:nth-child(2){background:#0b121040;color:#f1f7f3;border-color:#ffffff70;backdrop-filter:blur(4px)}
+.zen-portal-stage{display:grid;justify-items:center;gap:clamp(14px,1.6vw,24px)}
+.zen-portal-ring{box-sizing:border-box;width:clamp(150px,15vw,250px);aspect-ratio:1;padding:clamp(18px,2vw,32px);border-radius:50%;background:#d4f6e814;border:1px solid #d4f6e859;box-shadow:0 0 0 clamp(10px,1.2vw,18px) #d4f6e80a,0 0 0 calc(clamp(10px,1.2vw,18px) + 1px) #d4f6e824;backdrop-filter:blur(6px)}
+.zen-portal-caption{margin:0;color:#e3f2ea;font-size:13px;text-shadow:0 1px 3px #0009}
+@media(max-width:760px){.zen-portal-hero{grid-template-columns:1fr;min-height:0}.zen-portal-hero::before{background:linear-gradient(180deg,#0b0d0ff0 0,#0b0d0fb3 55%,#0b0d0f66 100%)}}
+.zen-portal-ring{position:relative}.zen-portal-ring::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid #d4f6e866;animation:zen-ripple 5.5s ease-out infinite;pointer-events:none}
+@keyframes zen-ripple{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.45);opacity:0}}
+.zen-garden[data-still=true] .zen-portal-ring::after{animation:none;opacity:0}@media(prefers-reduced-motion:reduce){.zen-portal-ring::after{animation:none;opacity:0}}

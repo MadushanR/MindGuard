@@ -46,9 +46,17 @@ function summarize(results) {
   return counts;
 }
 
+const WEEK_MINUTES = 7 * 1440;
+
 /** Errors when a scenario's declared `expect` counts do not match the classifier. */
 function checkSampleScenarios(bundle) {
   const errors = [];
+  // The demo week's previous week must be fully usable and lie entirely in the week before.
+  const previous = bundle.demoPreviousWeek?.samples ?? [];
+  const rejected = classifyWellnessSamples(previous).filter((r) => r.status !== "accepted");
+  if (rejected.length) errors.push(`wellness/samples.json.demoPreviousWeek: ${rejected.length} sample(s) not accepted`);
+  if (previous.some((s) => s.offsetMinutes < -WEEK_MINUTES || s.offsetMinutes >= 0))
+    errors.push("wellness/samples.json.demoPreviousWeek: every offset must lie in the week before (-10080 to -1)");
   const ids = new Set();
   bundle.scenarios.forEach((scenario, i) => {
     const field = `wellness/samples.json.scenarios[${i}]`;
@@ -64,6 +72,22 @@ function checkSampleScenarios(bundle) {
   return errors;
 }
 
+/** Errors for the synthetic emotional-pattern observations: unique IDs and consistent corrections. */
+function checkSampleObservations(bundle) {
+  const errors = [];
+  const ids = new Set();
+  bundle.observations.forEach((o, i) => {
+    const field = `wellness/sample-observations.json.observations[${i}]`;
+    if (ids.has(o.id)) errors.push(`${field}.id: duplicate ID '${o.id}'`);
+    ids.add(o.id);
+    if ((o.status === "Corrected") !== Boolean(o.correctedLabel))
+      errors.push(`${field}: correctedLabel is required for, and only for, status Corrected`);
+    if (o.correctedLabel && o.correctedLabel === o.predictedLabel)
+      errors.push(`${field}: correctedLabel must differ from predictedLabel`);
+  });
+  return errors;
+}
+
 /**
  * Turn relative offsets into timestamps for a given week.
  * weekStart = local Monday 00:00 in ms (use weekDays(clock, period)[0] from trends.ts).
@@ -72,4 +96,11 @@ function materializeWellnessSamples(scenario, weekStart) {
   return scenario.samples.map((s) => ({ ...s, timestamp: weekStart + s.offsetMinutes * 60000 }));
 }
 
-module.exports = { METRICS, classifyWellnessSamples, summarize, checkSampleScenarios, materializeWellnessSamples };
+module.exports = {
+  METRICS,
+  classifyWellnessSamples,
+  summarize,
+  checkSampleScenarios,
+  checkSampleObservations,
+  materializeWellnessSamples,
+};

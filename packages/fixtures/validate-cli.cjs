@@ -13,6 +13,7 @@ const names = [
   "wellness/wearable",
   "wellness/resources",
   "wellness/samples",
+  "wellness/sample-observations",
 ];
 const bundle = {},
   errors = [];

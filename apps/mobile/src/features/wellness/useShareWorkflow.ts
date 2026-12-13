@@ -32,8 +32,8 @@ export function useShareWorkflow() {
   const readConsent = useCallback(async () => account ? (await account.refresh()).preferences.sharing : readSharingConsent(), [account]);
   const current = useMemo(() => buildSharePreview({
     destinationId: w.destination, recipients: w.recipients, selected: w.selected,
-    available: w.available, device: w.device,
-  }), [w.destination, w.recipients, w.selected, w.available, w.device]);
+    available: w.available, device: w.device, dataset: w.dataset,
+  }), [w.destination, w.recipients, w.selected, w.available, w.device, w.dataset]);
   const [phase, setPhaseState] = useState<SharePhase>({ kind: "draft" });
   /** The user stopped waiting locally; the simulated request may still complete. */
   const [detached, setDetached] = useState(false);

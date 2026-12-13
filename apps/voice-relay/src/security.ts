@@ -94,18 +94,45 @@ const capacity = (length: number) => { if (length >= 25) throw new SecurityError
 // DynamoDB maps do not preserve object-key insertion order. Compare semantic fields.
 const shareFingerprint = (destination: AccountShare["destination"], content: readonly string[]) =>
   JSON.stringify([[destination.id, destination.name, destination.email, destination.relationship], content]);
+/**
+ * Titles of the synthetic wellness sample scenarios in packages/fixtures/wellness/samples.json.
+ * Kept inline so the relay does not read fixture files at runtime; a test checks they match.
+ */
+export const SAMPLE_SCENARIO_TITLES: ReadonlySet<string> = new Set([
+  "Typical week, all metrics present",
+  "Three high heart-rate readings close together",
+  "Gaps: no steps Thursday-Friday, no sleep Saturday",
+  "Watch stopped syncing on Tuesday",
+  "Two motion-artefact spikes flagged by the source",
+  "Malformed and out-of-range inputs",
+  "Retried upload sends the same readings twice",
+  "No watch connected",
+]);
+const demoWeekSource = /^Source: synthetic demo records from [^\r\n]{1,120} · Synthetic demo week · Monday–Sunday · not live measurements\.$/;
+const scenarioSource = /^Source: synthetic sample scenario "([^"\r\n]{1,120})" from [^\r\n]{1,120} · Monday–Sunday · not live measurements\.$/;
+/**
+ * The only approved share payload: the mobile wellness share preview (apps/mobile/src/features/wellness/sharing.ts).
+ * Either the demo week (seven numbers per metric) or a named synthetic sample scenario, where a day without a
+ * record is "—" and the average covers only the K days that have one ("daily average over K of 7 days N unit.").
+ */
 function permittedContent(value: unknown): value is string[] {
-  if (!Array.isArray(value) || value.length < 2 || value.length > 4 ||
-    typeof value[0] !== "string" || !/^Source: synthetic demo records from [^\r\n]{1,120} · Synthetic demo week · Monday–Sunday · not live measurements\.$/.test(value[0])) return false;
+  if (!Array.isArray(value) || value.length < 2 || value.length > 4 || typeof value[0] !== "string") return false;
+  const scenario = value[0].match(scenarioSource);
+  if (scenario ? !SAMPLE_SCENARIO_TITLES.has(scenario[1]) : !demoWeekSource.test(value[0])) return false;
   const seen = new Set<string>();
   const units: Record<string, string> = { Steps: "steps", Sleep: "hours", "Resting heart rate": "bpm" };
   for (const line of value.slice(1)) {
     if (typeof line !== "string" || line.length > 1000) return false;
-    const match = line.match(/^(Steps|Sleep|Resting heart rate): ([\d., ]+) (steps|hours|bpm) \(Mon–Sun\); daily average ([\d.]+) (steps|hours|bpm)\.$/);
-    if (!match || seen.has(match[1]) || units[match[1]] !== match[3] || match[3] !== match[5]) return false;
-    const values = match[2].split(", ").map(Number);
-    if (values.length !== 7 || values.some(n => !Number.isFinite(n) || n < 0 || n > 10000000)) return false;
-    if ((values.reduce((a, b) => a + b, 0) / 7).toFixed(match[1] === "Steps" ? 0 : 1) !== match[4]) return false;
+    const match = line.match(/^(Steps|Sleep|Resting heart rate): ([\d.,— ]+) (steps|hours|bpm) \(Mon–Sun\); daily average(?: over ([1-6]) of 7 days)? ([\d.]+) (steps|hours|bpm)\.$/);
+    if (!match || seen.has(match[1]) || units[match[1]] !== match[3] || match[3] !== match[6]) return false;
+    const days = match[2].split(", ");
+    if (days.length !== 7 || days.some(d => d !== "—" && !/^\d+(\.\d+)?$/.test(d))) return false;
+    const values = days.filter(d => d !== "—").map(Number);
+    if (values.some(n => !Number.isFinite(n) || n < 0 || n > 10000000)) return false;
+    // Missing days are only valid in a scenario, and the stated coverage must match them exactly.
+    if (values.length < 7 && (!scenario || Number(match[4]) !== values.length)) return false;
+    if (values.length === 7 && match[4] !== undefined) return false;
+    if ((values.reduce((a, b) => a + b, 0) / values.length).toFixed(match[1] === "Steps" ? 0 : 1) !== match[5]) return false;
     seen.add(match[1]);
   }
   return true;

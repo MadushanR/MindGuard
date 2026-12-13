@@ -1,5 +1,6 @@
 import type { VoiceAudioPort } from "./VoiceSessionController";
 import { decodePcm16, encodePcm16, SpeechActivity } from "./pcm";
+import { PlaybackLevel } from "./outputLevel";
 
 // Resample on the audio thread into bounded 100ms mono frames. Output is silent.
 const processor = `class VoiceCapture extends AudioWorkletProcessor {
@@ -25,6 +26,7 @@ export class VoiceAudio implements VoiceAudioPort {
   private recorder: AudioWorkletNode | null = null;
   private playback: AudioBufferSourceNode | null = null;
   private finishPlayback: (() => void) | null = null;
+  private level = new PlaybackLevel();
   private revision = 0;
   private moduleLoading: Promise<void> | null = null;
   constructor(private readonly failure: (code: string) => void = () => {}) {}
@@ -116,8 +118,10 @@ export class VoiceAudio implements VoiceAudioPort {
         source.disconnect();
         this.playback = null;
         this.finishPlayback = null;
+        this.level.stop();
         resolve();
       };
+      this.level.start(samples, sampleRate, context.currentTime);
       source.start();
     });
   }
@@ -125,8 +129,14 @@ export class VoiceAudio implements VoiceAudioPort {
     const source = this.playback;
     this.playback = null;
     if (source) { source.onended = null; source.stop(); source.disconnect(); }
+    this.level.stop();
     this.finishPlayback?.();
     this.finishPlayback = null;
+  }
+  /** RMS of the reply playing now (0 when silent), for the orb animation only. */
+  outputLevel() {
+    const context = this.context;
+    return context ? this.level.at(context.currentTime) : 0;
   }
   dispose() {
     this.stopCapture();

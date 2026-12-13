@@ -5,6 +5,7 @@ import type { useAI } from "../../ai";
 import { ShareScreen } from "../screens";
 import { useWellness, WellnessProvider, type Recipient } from "../state";
 import { buildSharePreview } from "../sharing";
+import { getDataset } from "../samples";
 import {
   createSimulatedSharingService, readSharingConsent, SharedInformationProvider, useSharedInformation,
   type ShareServiceRequest, type ShareServiceResult, type SharingService,
@@ -102,6 +103,19 @@ describe("preview snapshot", () => {
     expect(preview.content[0]).toMatch(/synthetic demo records from Demo watch .*Monday–Sunday.*not live/);
     expect(preview.content[1]).toMatch(/^Steps: 5200, .* steps \(Mon–Sun\); daily average \d+ steps\.$/);
     expect(preview.content.join(" ")).not.toMatch(/heart|bpm|: 0/i);
+  });
+  test("uses the selected sample scenario and prints missing days as a dash, not zero", () => {
+    const dataset = getDataset("missing-days");
+    const preview = buildSharePreview({ ...base, destinationId: "export", selected: ["steps"], available: () => true, dataset })!;
+    expect(preview.content[0]).toContain(`synthetic sample scenario "${dataset.title}"`);
+    expect(preview.content[1]).toMatch(/^Steps: \d+, \d+, \d+, —, —, \d+, \d+ steps \(Mon–Sun\); daily average over 5 of 7 days \d+ steps\.$/);
+  });
+  test("recipient share allowed for sample scenarios, in the same content shape as export", () => {
+    const dataset = getDataset("missing-days");
+    const shared = buildSharePreview({ ...base, selected: ["steps"], available: () => true, dataset });
+    const exported = buildSharePreview({ ...base, destinationId: "export", selected: ["steps"], available: () => true, dataset });
+    expect(shared?.destination).toEqual({ kind: "recipient", recipient: alex });
+    expect(shared?.content).toEqual(exported?.content);
   });
   test("is unavailable without eligible content or an existing recipient", () => {
     expect(buildSharePreview({ ...base, selected: [...base.selected], available: () => false })).toBeNull();

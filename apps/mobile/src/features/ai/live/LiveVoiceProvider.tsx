@@ -42,6 +42,8 @@ function useVoiceProduct(identityPort?: VoiceIdentityPort) {
     audio.current = null;
     setUpdate({ state: "stopped", microphoneActive: false });
   }, []);
+  // Read each animation frame by the orb; null means no playback meter is available.
+  const outputLevel = useCallback((): number | null => audio.current?.outputLevel() ?? null, []);
   const clearHandoff = useCallback(() => {
     handoffRevision.current++;
     const pendingText = textAbort.current;
@@ -265,6 +267,7 @@ function useVoiceProduct(identityPort?: VoiceIdentityPort) {
     signUp: (email: string, password: string) => shared ? shared.signUp(email, password) : auth.current.signUp(email, password),
     confirm: (email: string, code: string) => shared ? shared.confirm(email, code) : auth.current.confirm(email, code),
     refreshConsent, setVoiceConsent, switchToText, sendText, clearHandoff, requestChat,
+    outputLevel,
     mute: (muted: boolean) => controller.current?.setMuted(muted),
     interrupt: () => controller.current?.interrupt(),
   };

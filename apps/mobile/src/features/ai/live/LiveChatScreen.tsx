@@ -3,7 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { Platform, View } from "react-native";
 import { chatContent } from "@mindguard/fixtures";
 import { Page } from "../../../shared/Page";
-import { Button, Card, Copy, Dialog, Field, Notice, ZenOrb } from "../../../shared/ui";
+import { Button, Card, Copy, Dialog, Field, Notice, ZenOrb, isSendKey } from "../../../shared/ui";
 import { route } from "../../../shared/navigation";
 import { styles } from "../../../shared/theme";
 import { ZenReply } from "../ZenReply";
@@ -222,7 +222,7 @@ function ChatConversation({ requestChat, signOut }: Pick<ReturnType<typeof useLi
       {busy ? <View accessibilityLiveRegion="polite"><Copy>Zen is thinking.</Copy></View> : null}
       {allowed ? (
         <>
-          <Field label="Message Zen" value={draft} onChangeText={setDraft} multiline maxLength={8000} editable={!busy} />
+          <Field label="Message Zen" value={draft} onChangeText={setDraft} multiline maxLength={8000} editable={!busy} onKeyPress={(event) => { if (isSendKey(event)) void send(); }} />
           <Button label="Send" kind="primary" icon="send" disabled={busy || !draft.trim()} onPress={() => void send()} />
         </>
       ) : null}
