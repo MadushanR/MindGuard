@@ -19,6 +19,8 @@ export interface VoiceAudioPort {
   stopCapture(): void;
   playApprovedReply(pcm16Base64: string, sampleRate: number): Promise<void>;
   stopPlayback(): void;
+  /** Loudness of the reply now playing, for display only. */
+  outputLevel?(): number;
   dispose?(): void;
 }
 export interface VoiceSocket {

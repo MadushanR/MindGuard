@@ -10,13 +10,14 @@ export function PrimaryNavigation({ path, desktop = false }: { path: string; des
   const { colors } = useTheme();
   return <View role="navigation" accessibilityLabel="Main navigation" testID={desktop ? "desktop-navigation" : "mobile-navigation"}
     style={{ flexDirection: "row", justifyContent: "space-around", backgroundColor: colors.card,
-      borderTopWidth: desktop ? 0 : 1, borderColor: colors.line, paddingVertical: 4 }}>
+      borderTopWidth: desktop ? 0 : 1, borderColor: colors.line, paddingVertical: desktop ? 0 : 4 }}>
     {(desktop ? desktopTabs : tabs).map(([id,label,icon]) => {
       const selected = path === route(id) || (id === 6 && path === "/voice");
       return <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }}
         onPress={() => router.navigate(route(id))}
         style={{ flexDirection: desktop ? "row" : "column", alignItems: "center", justifyContent: "center",
-          minHeight: 48, paddingHorizontal: desktop ? 13 : 10, gap: 4, borderRadius: desktop ? 0 : 16,
+          // Desktop tabs fill the header so the selected underline meets its border.
+          minHeight: desktop ? 64 : 48, paddingHorizontal: desktop ? 13 : 10, gap: 4, borderRadius: desktop ? 0 : 16,
           borderBottomWidth: desktop && selected ? 3 : 0, borderColor: colors.teal,
           backgroundColor: !desktop && selected ? colors.sage : colors.card }}>
         <Icon name={icon} /><Text style={{ color: colors.ink, fontWeight: selected ? "700" : "500", fontSize: desktop ? 15 : 12 }}>{label}</Text>

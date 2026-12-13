@@ -66,6 +66,9 @@ export function AppShell({ children }: PropsWithChildren) {
   const publicPage = webResources || (browser && !signedIn);
   const showPage = publicPage || (ai.ready && !fixtureErrors.length);
   const showBrand = publicPage || ["/", "/home", "/for-you", "/trends", "/chat"].includes(path);
+  // Desktop always shows the brand beside the tabs. Signed-in pages use icon-only actions everywhere;
+  // labels appear only on account pages, which have no navigation.
+  const brandVisible = showBrand || (desktop && showNavigation);
   const { leave, stopVoice } = ai;
   useEffect(() => {
     const before = previous.current;
@@ -103,7 +106,7 @@ export function AppShell({ children }: PropsWithChildren) {
       ]}
     >
       <Icon name={icon} size={19} />
-      {(!showBrand || !showNavigation) && <Text
+      {!showNavigation && <Text
         style={[shell.headerLabel, desktop && { fontSize: 12, lineHeight: 20 }]}
       >
         {label}
@@ -142,7 +145,7 @@ export function AppShell({ children }: PropsWithChildren) {
                 gap: 8,
               }}
             >
-              {showBrand || (desktop && showNavigation) ? (
+              {brandVisible ? (
                 <Link href={browser && !signedIn ? "/" : "/home"} asChild>
                   <Pressable
                     accessibilityRole="link"
@@ -163,7 +166,8 @@ export function AppShell({ children }: PropsWithChildren) {
               )}
             </View>
             {desktop && showNavigation ? <PrimaryNavigation path={path} desktop /> : null}
-            {!webResources
+            {/* Signed-out visitors on Resources get Sign in instead; members always keep the icon. */}
+            {!webResources || signedIn
               ? headerButton(
                   desktop ? "Support Resources" : "Resources",
                   "support",
@@ -392,7 +396,9 @@ const shellStyles = createThemedStyles(({ colors, styles }) => StyleSheet.create
   },
   desktopHeader: {
     flexWrap: "wrap",
-    minHeight: 88,
+    // Wrapped rows default to the top on web; centre the single row in the bar.
+    alignContent: "center",
+    minHeight: 64,
     paddingHorizontal: 32,
     gap: 18,
     borderBottomWidth: 1,

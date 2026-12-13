@@ -32,7 +32,7 @@ export function VoiceScreen() {
     <Page>
       <Copy kind="caption">Live voice · audio and transcripts are not saved to your history</Copy>
       <Copy kind="eyebrow" center>A little room to breathe.</Copy>
-      <ZenOrb state={state === "connecting" ? "reconnecting" : state} />
+      <ZenOrb state={state === "connecting" ? "reconnecting" : state} outputLevel={voice.outputLevel} />
       <View style={{ gap: 12 }} accessibilityLiveRegion="polite">
         <Copy kind="title" center>{status[state]}</Copy>
         <Copy kind="muted" center>Speak naturally. Zen waits for your turn to finish. You can interrupt at any time.</Copy>

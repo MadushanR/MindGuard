@@ -12,6 +12,7 @@ import {
   Icon,
   Notice,
   ZenOrb,
+  isSendKey,
 } from "../../../shared/ui";
 import { useTheme } from "../../../shared/theme";
 import { route } from "../../../shared/navigation";
@@ -203,6 +204,7 @@ function SimulationChatScreen() {
             multiline
             value={draft}
             onChangeText={setDraft}
+            onKeyPress={(event) => { if (isSendKey(event)) send(); }}
             placeholder={copy.placeholder}
             placeholderTextColor={colors.muted}
             style={[styles.field, { flex: 1, minWidth: 0, maxHeight: 120 }]}
