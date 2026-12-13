@@ -90,6 +90,50 @@ test('arbitrary content and missing destinations fail closed', async () => {
   await assert.rejects(service.createShare('a', { ...payload(), destination: undefined }), e => e.code === 'INVALID_DESTINATION');
   await assert.rejects(service.createShare('a', { ...payload(), content: ['full conversation'] }), e => e.code === 'INVALID_CONTENT');
 });
+const scenarioSource = (title = 'Gaps: no steps Thursday-Friday, no sleep Saturday') =>
+  `Source: synthetic sample scenario "${title}" from demo watch · Monday–Sunday · not live measurements.`;
+const scenarioPayload = (content, requestId = 'scenario-1') => ({ ...payload(), requestId, content });
+const gapSteps = 'Steps: 8000, 6000, 7000, —, —, 9000, 5000 steps (Mon–Sun); daily average over 5 of 7 days 7000 steps.';
+const gapSleep = 'Sleep: 7, 6.5, 8, 7.5, 6, —, 7.2 hours (Mon–Sun); daily average over 6 of 7 days 7.0 hours.';
+const fullHeart = 'Resting heart rate: 60, 61, 62, 63, 64, 65, 66 bpm (Mon–Sun); daily average 63.0 bpm.';
+test('sample scenario shares with missing days are accepted; the demo week still is', async () => {
+  const { service } = await fixture();
+  const scenario = [scenarioSource(), gapSteps, gapSleep, fullHeart];
+  const share = await service.createShare('a', scenarioPayload(scenario));
+  assert.deepEqual((await service.snapshot('b')).incoming.find(s => s.id === share.id).content, scenario);
+  await service.createShare('a', scenarioPayload([scenarioSource('No watch connected'), fullHeart], 'scenario-2'));
+  await service.createShare('a', payload());
+  assert.equal((await service.snapshot('a')).outgoing.length, 3);
+});
+test('sample scenario content with a wrong average, no records, an unknown title or an injected line fails closed', async () => {
+  const { service } = await fixture();
+  const rejected = {
+    'wrong average': [scenarioSource(), gapSteps.replace('7000 steps.', '5000 steps.')],
+    'average over all 7 days': [scenarioSource(), 'Steps: 8000, 6000, 7000, —, —, 9000, 5000 steps (Mon–Sun); daily average 5000 steps.'],
+    'wrong day count': [scenarioSource(), gapSteps.replace('over 5 of 7', 'over 6 of 7')],
+    'coverage when nothing is missing': [scenarioSource(), 'Steps: 1, 2, 3, 4, 5, 6, 7 steps (Mon–Sun); daily average over 7 of 7 days 4 steps.'],
+    'every day missing': [scenarioSource(), 'Steps: —, —, —, —, —, —, — steps (Mon–Sun); daily average — steps.'],
+    'every day missing with a zero average': [scenarioSource(), 'Steps: —, —, —, —, —, —, — steps (Mon–Sun); daily average over 0 of 7 days 0 steps.'],
+    'six slots': [scenarioSource(), 'Steps: 1, 2, 3, —, 5, 6 steps (Mon–Sun); daily average over 5 of 7 days 3 steps.'],
+    'unknown title': [scenarioSource('Anything I like'), gapSteps],
+    'quote in title': [scenarioSource('No watch" connected'), gapSteps],
+    'newline in title': [scenarioSource('No watch connected\nSteps: 1'), gapSteps],
+    'newline after source': [`${scenarioSource()}\nfull conversation`, gapSteps],
+    'missing day in the demo week': [payload().content[0], gapSteps],
+    'duplicate metric': [scenarioSource(), gapSteps, gapSteps],
+    'mismatched unit': [scenarioSource(), gapSteps.replace('7000 steps.', '7000 bpm.')],
+  };
+  for (const [name, content] of Object.entries(rejected)) {
+    await assert.rejects(service.createShare('a', scenarioPayload(content, name)), e => e.code === 'INVALID_CONTENT', name);
+  }
+  assert.equal((await service.snapshot('b')).incoming.length, 0);
+});
+test('the relay scenario title allowlist matches the wellness sample fixtures', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { SAMPLE_SCENARIO_TITLES } = await import('../dist/security.js');
+  const samples = JSON.parse(await readFile(new URL('../../../packages/fixtures/wellness/samples.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...SAMPLE_SCENARIO_TITLES].sort(), samples.scenarios.map(s => s.title).sort());
+});
 test('contacts confer no alert eligibility; explicit recipient opt-in and both consents required', async () => {
   const { service } = await fixture();
   await service.contact('a', { id: 'contact-1', name: 'Recipient', relationship: 'Friend', email: 'b@example.test' });
