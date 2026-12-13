@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "required": ["generator", "synthetic", "timeBase", "observations"],
+  "properties": {
+    "generator": {
+      "type": "object",
+      "required": ["script", "version", "seed"],
+      "properties": {
+        "script": { "type": "string", "minLength": 1 },
+        "version": { "type": "number", "minimum": 1 },
+        "seed": { "type": "number" }
+      }
+    },
+    "synthetic": { "enum": [true] },
+    "timeBase": { "type": "string", "minLength": 1 },
+    "observations": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/observation" }
+    }
+  },
+  "$defs": {
+    "observation": {
+      "type": "object",
+      "required": ["id", "source", "predictedLabel", "confidence", "status", "offsetMinutes"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "source": { "enum": ["Chat", "Voice tone"] },
+        "predictedLabel": { "enum": ["Calm", "Tense", "Low", "Hopeful"] },
+        "correctedLabel": { "enum": ["Calm", "Tense", "Low", "Hopeful"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "status": { "enum": ["Estimated", "Confirmed", "Corrected"] },
+        "offsetMinutes": { "type": "number", "minimum": -10080, "maximum": 10079 }
+      }
+    }
+  }
+}

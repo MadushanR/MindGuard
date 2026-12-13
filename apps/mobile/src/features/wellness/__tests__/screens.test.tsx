@@ -6,6 +6,7 @@ import { useAI } from "../../ai";
 import { ResourcesScreen, SettingsScreen, SourcesScreen, TrendsScreen } from "../screens";
 import { useWellness, WellnessProvider } from "../state";
 import { SharedInformationProvider } from "../../security";
+import { wellnessSampleScenarios } from "@mindguard/fixtures";
 
 const mockAI = {
   observations: [] as Observation[], consent: { chatObservations: true, tone: true, voice: true },
@@ -50,6 +51,7 @@ test("Trends rolls over its week while open and day filtering keeps the weekly s
   jest.setSystemTime(new Date(2026, 9, 25, 23, 59, 30));
   mockAI.observations = [observation("sunday", Date.now())];
   await render(<TrendsScreen />, { wrapper: Wrapper });
+  await act(() => wellness.setShowSampleObservations(false));
   await fireEvent.press(screen.getByLabelText("Sun: 1 observations"));
   expect(screen.getByText("sunday")).toBeTruthy();
   expect(screen.getByText("1 total observations")).toBeTruthy();
@@ -98,4 +100,60 @@ test("resource links report failure while bundled contact information stays visi
   await fireEvent.press(screen.getByLabelText("Find Canadian mental health support"));
   expect(screen.getByText(/This device could not open that link/)).toBeTruthy();
   expect(screen.getByText(/These Canadian contact details are included/)).toBeTruthy();
+});
+
+test("a chosen sample scenario drives Trends, shows gaps as missing and lists rejected records", async () => {
+  const title = (id: string) => wellnessSampleScenarios.find((s) => s.id === id)!.title;
+  await render(<><SourcesScreen /><TrendsScreen /></>, { wrapper: Wrapper });
+  await act(() => { wellness.setWatch("connected"); wellness.setPermissions({ steps: true, sleep: true, heart: true }); });
+  await fireEvent.press(screen.getByLabelText("Sync demo records"));
+  expect(screen.getByText("Mon · 5200 steps")).toBeTruthy();
+
+  await fireEvent.press(screen.getByLabelText(title("missing-days")));
+  expect(wellness.synced).toBe(false);
+  await fireEvent.press(screen.getByLabelText("Sync demo records"));
+  expect(screen.getByText("Thu · No record")).toBeTruthy();
+  expect(screen.getAllByText(/over 5 of 7 days/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/· 0 steps/)).toBeNull();
+  expect(screen.getByText("Daytime heart readings")).toBeTruthy();
+
+  await fireEvent.press(screen.getByLabelText(title("invalid-records")));
+  await fireEvent.press(screen.getByLabelText("Sync demo records"));
+  expect(screen.getByText(/^Records not used \(5\): .*unknown metric.*/)).toBeTruthy();
+
+  await fireEvent.press(screen.getByLabelText(title("no-watch")));
+  await fireEvent.press(screen.getByLabelText("Sync demo records"));
+  expect(wellness.available("steps")).toBe(false);
+  // Summary and daily records both explain the empty metric.
+  expect(screen.getAllByText("No records from this source in the selected sample scenario.")).toHaveLength(6);
+
+  await act(() => wellness.reset());
+  expect(wellness.dataset.id).toBe("demo-week");
+});
+
+test("Trends shows synthetic records for this week and last week without connecting, and pause hides them", async () => {
+  await render(<TrendsScreen />, { wrapper: Wrapper });
+  expect(wellness.watch).toBe("disconnected");
+  expect(screen.getByText("Mon · 5200 steps")).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Last week"));
+  expect(screen.queryByText("Mon · 5200 steps")).toBeNull();
+  expect(screen.getAllByText(/^Mon · \d+ steps$/)).toHaveLength(1);
+  expect(screen.getByText(/Demo week · Last week/)).toBeTruthy();
+  await act(() => wellness.setPaused(true));
+  expect(screen.getAllByText("Hidden while wearable sync is paused.").length).toBeGreaterThan(0);
+  expect(screen.queryByText(/^Mon · \d+ steps$/)).toBeNull();
+});
+test("synthetic sample observations fill emotional patterns, read-only, and can be turned off", async () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 11, 13, 23)); // Sunday night: the whole week has happened
+  await render(<TrendsScreen />, { wrapper: Wrapper });
+  await act(() => jest.advanceTimersByTime(1));
+  expect(screen.getAllByText("Sample · synthetic, not from your conversations").length).toBeGreaterThan(0);
+  expect(screen.getByText(/Includes synthetic sample observations/)).toBeTruthy();
+  expect(screen.queryByText(/^0 total observations$/)).toBeNull();
+  await fireEvent.press(screen.getByLabelText("Last week"));
+  expect(screen.getAllByText("Sample · synthetic, not from your conversations").length).toBeGreaterThan(0);
+  await act(() => wellness.setShowSampleObservations(false));
+  expect(screen.queryByText("Sample · synthetic, not from your conversations")).toBeNull();
+  expect(screen.getByText("0 total observations")).toBeTruthy();
 });

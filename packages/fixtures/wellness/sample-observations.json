@@ -1,0 +1,213 @@
+{
+  "generator": {
+    "script": "packages/fixtures/scripts/generate-wellness-samples.mjs",
+    "version": 1,
+    "seed": 20261210
+  },
+  "synthetic": true,
+  "timeBase": "offsetMinutes counts from the current week's local Monday 00:00; negative offsets are last week",
+  "observations": [
+    {
+      "id": "sample-obs-prev-d0-1",
+      "source": "Chat",
+      "predictedLabel": "Hopeful",
+      "confidence": 0.81,
+      "status": "Estimated",
+      "offsetMinutes": -9338
+    },
+    {
+      "id": "sample-obs-prev-d0-2",
+      "source": "Chat",
+      "predictedLabel": "Tense",
+      "confidence": 0.68,
+      "status": "Estimated",
+      "offsetMinutes": -9266
+    },
+    {
+      "id": "sample-obs-prev-d0-3",
+      "source": "Chat",
+      "predictedLabel": "Tense",
+      "confidence": 0.56,
+      "status": "Estimated",
+      "offsetMinutes": -8933
+    },
+    {
+      "id": "sample-obs-prev-d1-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.62,
+      "status": "Estimated",
+      "offsetMinutes": -7710
+    },
+    {
+      "id": "sample-obs-prev-d2-1",
+      "source": "Chat",
+      "predictedLabel": "Tense",
+      "confidence": 0.59,
+      "status": "Estimated",
+      "offsetMinutes": -6491
+    },
+    {
+      "id": "sample-obs-prev-d3-1",
+      "source": "Chat",
+      "predictedLabel": "Low",
+      "confidence": 0.78,
+      "status": "Estimated",
+      "offsetMinutes": -4969
+    },
+    {
+      "id": "sample-obs-prev-d3-2",
+      "source": "Voice tone",
+      "predictedLabel": "Calm",
+      "confidence": 0.68,
+      "status": "Estimated",
+      "offsetMinutes": -4812
+    },
+    {
+      "id": "sample-obs-prev-d3-3",
+      "source": "Chat",
+      "predictedLabel": "Hopeful",
+      "confidence": 0.81,
+      "status": "Estimated",
+      "offsetMinutes": -4699
+    },
+    {
+      "id": "sample-obs-prev-d4-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.51,
+      "status": "Estimated",
+      "offsetMinutes": -3747
+    },
+    {
+      "id": "sample-obs-prev-d4-2",
+      "source": "Voice tone",
+      "predictedLabel": "Tense",
+      "confidence": 0.54,
+      "status": "Estimated",
+      "offsetMinutes": -3492
+    },
+    {
+      "id": "sample-obs-prev-d4-3",
+      "source": "Chat",
+      "predictedLabel": "Low",
+      "confidence": 0.69,
+      "status": "Estimated",
+      "offsetMinutes": -3145
+    },
+    {
+      "id": "sample-obs-prev-d5-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.63,
+      "status": "Confirmed",
+      "offsetMinutes": -2325
+    },
+    {
+      "id": "sample-obs-prev-d6-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "correctedLabel": "Hopeful",
+      "confidence": 0.67,
+      "status": "Corrected",
+      "offsetMinutes": -560
+    },
+    {
+      "id": "sample-obs-this-d0-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.77,
+      "status": "Confirmed",
+      "offsetMinutes": 766
+    },
+    {
+      "id": "sample-obs-this-d0-2",
+      "source": "Voice tone",
+      "predictedLabel": "Calm",
+      "confidence": 0.7,
+      "status": "Estimated",
+      "offsetMinutes": 852
+    },
+    {
+      "id": "sample-obs-this-d0-3",
+      "source": "Chat",
+      "predictedLabel": "Tense",
+      "confidence": 0.66,
+      "status": "Estimated",
+      "offsetMinutes": 1203
+    },
+    {
+      "id": "sample-obs-this-d1-1",
+      "source": "Voice tone",
+      "predictedLabel": "Hopeful",
+      "confidence": 0.51,
+      "status": "Estimated",
+      "offsetMinutes": 2707
+    },
+    {
+      "id": "sample-obs-this-d2-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.69,
+      "status": "Estimated",
+      "offsetMinutes": 3426
+    },
+    {
+      "id": "sample-obs-this-d2-2",
+      "source": "Voice tone",
+      "predictedLabel": "Hopeful",
+      "confidence": 0.62,
+      "status": "Confirmed",
+      "offsetMinutes": 3850
+    },
+    {
+      "id": "sample-obs-this-d3-1",
+      "source": "Voice tone",
+      "predictedLabel": "Tense",
+      "correctedLabel": "Low",
+      "confidence": 0.72,
+      "status": "Corrected",
+      "offsetMinutes": 5093
+    },
+    {
+      "id": "sample-obs-this-d4-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.8,
+      "status": "Estimated",
+      "offsetMinutes": 6512
+    },
+    {
+      "id": "sample-obs-this-d5-1",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.64,
+      "status": "Estimated",
+      "offsetMinutes": 8180
+    },
+    {
+      "id": "sample-obs-this-d5-2",
+      "source": "Chat",
+      "predictedLabel": "Calm",
+      "confidence": 0.73,
+      "status": "Estimated",
+      "offsetMinutes": 8344
+    },
+    {
+      "id": "sample-obs-this-d6-1",
+      "source": "Chat",
+      "predictedLabel": "Hopeful",
+      "confidence": 0.75,
+      "status": "Estimated",
+      "offsetMinutes": 9622
+    },
+    {
+      "id": "sample-obs-this-d6-2",
+      "source": "Chat",
+      "predictedLabel": "Hopeful",
+      "confidence": 0.74,
+      "status": "Estimated",
+      "offsetMinutes": 9695
+    }
+  ]
+}

@@ -9,8 +9,9 @@ import copy from "../screen-copy.json";
 import wearable from "../wellness/wearable.json";
 import resources from "../wellness/resources.json";
 import samples from "../wellness/samples.json";
+import sampleObservations from "../wellness/sample-observations.json";
 import { validateBundle } from "../validate.cjs";
-import type { WellnessSampleScenario } from "../wellness-samples.cjs";
+import type { WellnessSample, WellnessSampleObservation, WellnessSampleScenario } from "../wellness-samples.cjs";
 import type {
   ChatScript,
   ConsentState,
@@ -37,6 +38,7 @@ export const rawFixtures = {
   "wellness/wearable": wearable,
   "wellness/resources": resources,
   "wellness/samples": samples,
+  "wellness/sample-observations": sampleObservations,
 };
 export const fixtureErrors = validateBundle(rawFixtures);
 export const screenCopy = copy;
@@ -44,12 +46,17 @@ export const wellnessRecords = wearable;
 export const wellnessResources = resources;
 /** PMP-27 synthetic sample scenarios (normal, elevated cluster, gaps, stale, noisy, invalid, duplicate, no watch). */
 export const wellnessSampleScenarios = samples.scenarios as WellnessSampleScenario[];
+/** Generated previous week for the original demo week in wearable.json. */
+export const wellnessDemoPreviousWeek = samples.demoPreviousWeek.samples as WellnessSample[];
+/** Display-only synthetic conversation observations for this week and last week. */
+export const wellnessSampleObservations = sampleObservations.observations as WellnessSampleObservation[];
 export {
   classifyWellnessSamples,
   materializeWellnessSamples,
 } from "../wellness-samples.cjs";
 export type {
   WellnessSample,
+  WellnessSampleObservation,
   WellnessSampleScenario,
   SampleResult,
 } from "../wellness-samples.cjs";

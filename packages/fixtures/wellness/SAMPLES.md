@@ -1,23 +1,40 @@
 # Synthetic wellness samples (PMP-27, PMP-11)
 
 `samples.json` holds deterministic, **synthetic** wearable readings for testing and demos. It contains no real health
-records. It does not replace `wearable.json`, which still drives the 7-day demo week on the dashboard.
+records. It does not replace `wearable.json`, which is still the default 7-day demo week on the dashboard. The app's
+Data Sources screen has a **Sample scenario** picker that feeds any scenario to Trends and Export/Share through
+`apps/mobile/src/features/wellness/samples.ts`.
+
+The same generator also writes `sample-observations.json`: synthetic conversation observations (emotion labels) for
+this week and last week. Trends shows them in Emotional patterns as read-only, labelled "Sample" cards; they are never
+written to a user's saved observations.
 
 ## Commands
 
 ```bash
-npm run generate:wellness     # regenerate samples.json from the seeded generator
-npm run validate:fixtures     # fails if samples.json is stale or any scenario breaks its expectation
+npm run generate:wellness     # regenerate samples.json and sample-observations.json from the seeded generator
+npm run validate:fixtures     # fails if either file is stale or any scenario breaks its expectation
 npm test                      # includes features/wellness/__tests__/samples.test.ts
 ```
 
-Same seed and parameters always produce the same file. To change the data, edit `SEED` or `PARAMS` in
-`scripts/generate-wellness-samples.mjs` and regenerate. Never hand-edit `samples.json`.
+Same seed and parameters always produce the same files. To change the data, edit `SEED` or `PARAMS` in
+`scripts/generate-wellness-samples.mjs` and regenerate. Never hand-edit `samples.json` or `sample-observations.json`.
+Previous weeks use `SEED + 1` and observations `SEED + 2`, separate streams, so changing them never alters this week's
+scenario values.
+
+## Last week
+
+`normal-week`, `elevated-cluster`, `missing-days`, `stale-reading` and `noisy-signal` also hold a complete, ordinary
+previous week (77 samples each: daily steps, sleep, resting heart rate and daytime heart samples, all accepted) at
+negative offsets, `-10080` to `-1`. Their `expect.accepted` counts include it. `invalid-records`, `duplicate-submission`
+and `no-watch` have no previous week. `demoPreviousWeek` is last week for the original demo week in `wearable.json`
+(daily records only), and validation requires all of it to be accepted and inside the previous week.
 
 ## Format
 
 Each sample has `id`, `metric` (`steps`, `sleep`, `heart` = resting bpm, `heartSample` = a daytime bpm reading), `unit`,
-`value`, `offsetMinutes` (minutes from the scenario week's local Monday 00:00) and `quality` (`good` or `low`).
+`value`, `offsetMinutes` (minutes from the scenario week's local Monday 00:00; negative is the week before) and
+`quality` (`good` or `low`).
 `materializeWellnessSamples(scenario, weekStart)` turns offsets into timestamps, for example with
 `weekDays(clock, "This week")[0]` from `apps/mobile/src/features/wellness/trends.ts`.
 

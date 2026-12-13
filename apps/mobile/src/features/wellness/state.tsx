@@ -6,23 +6,22 @@ import {
   useEffect,
   type PropsWithChildren,
 } from "react";
-import { wellnessRecords } from "@mindguard/fixtures";
 import { useSecuritySessionOptional } from "../security/SecuritySessionProvider";
+import { DEMO_WEEK, getDataset, hasRecords, metrics, weekOf, type Metric, type MetricRecords } from "./samples";
+import type { Period } from "./trends";
 
 // No wellness/security integration contracts exist yet. These demo models stay
 // session-only and never enter the existing AI AsyncStorage profile.
-export type Metric = "steps" | "sleep" | "heart";
+export type { Metric };
+export { metrics };
 export interface Recipient {
   id: string;
   name: string;
   email: string;
   relationship: string;
 }
-export const metricInfo: Record<
-  Metric,
-  { label: string; unit: string; values: number[] }
-> = wellnessRecords;
-export const metrics = Object.keys(metricInfo) as Metric[];
+/** Labels, units and values of the original demo week. Screens read the selected dataset instead. */
+export const metricInfo: Record<Metric, MetricRecords> = getDataset(DEMO_WEEK).records;
 export function recipientErrors(
   name: string,
   email: string,
@@ -63,8 +62,29 @@ function useController() {
   const [recipientOrigin, setRecipientOrigin] = useState<"share" | "settings">(
     "settings",
   );
-  const available = (metric: Metric) =>
+  // PMP-27: which synthetic dataset the demo watch supplies. Defaults to the original demo week.
+  const [datasetId, setDatasetId] = useState(DEMO_WEEK);
+  const dataset = getDataset(datasetId);
+  const chooseDataset = useCallback((id: string) => {
+    setDatasetId(id);
+    // New data needs a fresh sync, which also invalidates any open share preview.
+    setSynced(false);
+    setSyncFailed(false);
+  }, []);
+  /** The connection, sync and permission gates pass for this metric. */
+  const permitted = (metric: Metric) =>
     watch === "connected" && !paused && synced && !syncFailed && permissions[metric];
+  /** Permitted and the selected dataset holds at least one record for it. Gates Export/Share. */
+  const available = (metric: Metric) =>
+    permitted(metric) && dataset.sourceState === "connected" && hasRecords(dataset, metric);
+  /**
+   * Trends shows the synthetic records straight away, without connect/allow/sync: they are
+   * labelled samples, not the user's data. Pausing wearable sync still hides them.
+   */
+  const visible = (metric: Metric, period: Period = "This week") =>
+    !paused && dataset.sourceState === "connected" && hasRecords(weekOf(dataset, period), metric);
+  /** Display-only synthetic emotional-pattern observations on Trends. */
+  const [showSampleObservations, setShowSampleObservations] = useState(true);
   const sync = () => {
     if (watch !== "connected" || paused || !metrics.some((m) => permissions[m])) return;
     setSyncFailed(simulateSyncFailure);
@@ -82,6 +102,8 @@ function useController() {
     setDestination("export");
     setSelected([]);
     setRecipientOrigin("settings");
+    setDatasetId(DEMO_WEEK);
+    setShowSampleObservations(true);
   }, []);
   return {
     watch,
@@ -106,7 +128,13 @@ function useController() {
     setSelected,
     recipientOrigin,
     setRecipientOrigin,
+    dataset,
+    setDataset: chooseDataset,
+    permitted,
     available,
+    visible,
+    showSampleObservations,
+    setShowSampleObservations,
     reset,
   };
 }

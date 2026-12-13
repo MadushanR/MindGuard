@@ -27,7 +27,21 @@ export interface SampleResult {
 export const METRICS: Record<WellnessMetric, { unit: string; min: number; max: number }>;
 export function classifyWellnessSamples(samples: WellnessSample[]): SampleResult[];
 export function summarize(results: SampleResult[]): { accepted: number; flagged: number; rejected: number };
-export function checkSampleScenarios(bundle: { scenarios: WellnessSampleScenario[] }): string[];
+export interface WellnessSampleObservation {
+  id: string;
+  source: "Chat" | "Voice tone";
+  predictedLabel: "Calm" | "Tense" | "Low" | "Hopeful";
+  correctedLabel?: "Calm" | "Tense" | "Low" | "Hopeful";
+  confidence: number;
+  status: "Estimated" | "Confirmed" | "Corrected";
+  /** Minutes from the current week's Monday 00:00. Negative = last week. */
+  offsetMinutes: number;
+}
+export function checkSampleScenarios(bundle: {
+  scenarios: WellnessSampleScenario[];
+  demoPreviousWeek?: { samples: WellnessSample[] };
+}): string[];
+export function checkSampleObservations(bundle: { observations: WellnessSampleObservation[] }): string[];
 export function materializeWellnessSamples(
   scenario: WellnessSampleScenario,
   weekStart: number,
