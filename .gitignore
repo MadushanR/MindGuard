@@ -14,3 +14,7 @@ apps/mobile/ios/
 
 # Track configuration templates, never real environment files.
 !.env.example
+
+# Local editor and assistant settings
+.claude/
+.idea/
