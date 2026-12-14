@@ -42,7 +42,9 @@ export function VoiceTextScreen() {
           <Field label="Message to Zen" value={draft} onChangeText={setDraft} multiline maxLength={8000} editable={!voice.busy} onKeyPress={(event) => { if (isSendKey(event)) send(); }} />
           <Button label="Send to Zen" kind="primary" disabled={voice.busy || !draft.trim()} onPress={send} />
         </>
-      ) : <Copy>This temporary session has ended. Return to voice to start again.</Copy>}
+      ) : voice.error ? (
+        <Button label="Start a text chat" icon="chat" kind="primary" onPress={() => { voice.clearHandoff(); router.replace(route(6)); }} />
+      ) : <View accessibilityLiveRegion="polite"><Copy>Moving your conversation to text…</Copy></View>}
       <Button label="Return to voice" icon="mic" onPress={() => { voice.clearHandoff(); router.replace(route(7)); }} />
       <Button label="End temporary conversation" kind="text" onPress={() => { voice.clearHandoff(); router.replace(route(5)); }} />
     </Page>

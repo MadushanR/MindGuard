@@ -164,7 +164,10 @@ function useVoiceProduct(identityPort?: VoiceIdentityPort) {
         throw new Error("TEXT_HANDOFF_UNAVAILABLE");
       handoffRef.current = value;
       setHandoff(value);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "TEXT_HANDOFF_UNAVAILABLE"); }
+    } catch {
+      // Setup, provider or relay failures leave nothing to transfer; offer a fresh text chat instead.
+      if (transfer === handoffRevision.current) setError("TEXT_HANDOFF_UNAVAILABLE");
+    }
     finally { if (controller.current === client) stop(); }
   }, [stop]);
   const sendText = useCallback(async (text: string) => {
