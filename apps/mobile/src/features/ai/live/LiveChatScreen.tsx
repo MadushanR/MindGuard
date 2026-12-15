@@ -8,10 +8,10 @@ import { route } from "../../../shared/navigation";
 import { styles } from "../../../shared/theme";
 import { ZenReply } from "../ZenReply";
 import { LiveAccountForm } from "./LiveAccountForm";
-import { useLiveVoice } from "./LiveVoiceProvider";
+import { RelayError, useLiveVoice } from "./LiveVoiceProvider";
+import { parseTextSafetyEvent } from "@mindguard/contracts";
 
 type ChatSession = { sessionId: string; expiresAt: number };
-type ChatReply = { sessionId: string; text: string } | { route: "FIXED_RESOURCES" | "BLOCKED" };
 type Exchange = { question: string; reply: string };
 
 const textErrors: Record<string, string> = {
@@ -24,6 +24,7 @@ const textErrors: Record<string, string> = {
   RESPONSE_NOT_PERMITTED: "Zen couldn't provide a reply to that message. You can rephrase it or open Resources.",
   CONSENT_UPDATE_FAILED: "Your permission change could not be confirmed. Check your permission to try again.",
   SERVICE_NOT_CONFIGURED: "Live chat is unavailable. Try again later.",
+  PROVIDER_UNAVAILABLE: "Zen is unavailable right now. Your message is still here, so you can send it again.",
 };
 const closedSessions = ["SESSION_EXPIRED", "SESSION_UNAVAILABLE", "SESSION_INACTIVE", "CHAT_TURN_LIMIT"];
 const errorCode = (error: unknown) => error instanceof Error ? error.message : "TEXT_REPLY_UNAVAILABLE";
@@ -52,7 +53,7 @@ export function LiveChatScreen() {
   );
 }
 
-function ChatConversation({ requestChat, signOut }: Pick<ReturnType<typeof useLiveVoice>, "requestChat"> & { signOut: () => void }) {
+export function ChatConversation({ requestChat, signOut }: Pick<ReturnType<typeof useLiveVoice>, "requestChat"> & { signOut: () => void }) {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [asking, setAsking] = useState(false);
   const [draft, setDraft] = useState("");
@@ -154,23 +155,32 @@ function ChatConversation({ requestChat, signOut }: Pick<ReturnType<typeof useLi
       }
       if (session.current.expiresAt <= Date.now()) throw new Error("SESSION_EXPIRED");
       const id = session.current.sessionId;
-      const result = await requestChat<ChatReply>(`${sessionPath(id)}/text`, {
+      // PMP-189: the relay answers with a versioned safety event; a provider failure arrives as a 503 body.
+      const body = await requestChat<unknown>(`${sessionPath(id)}/text`, {
         method: "POST", body: JSON.stringify({ text: question }), signal: controller.signal,
+      }).catch((cause: unknown) => {
+        if (cause instanceof RelayError && parseTextSafetyEvent(cause.body)) return cause.body;
+        throw cause;
       });
       if (pending.current !== controller) return;
       if (controller.signal.aborted) throw new Error("TEXT_REPLY_UNAVAILABLE");
-      if (result && "route" in result && (result.route === "FIXED_RESOURCES" || result.route === "BLOCKED")) {
+      const event = parseTextSafetyEvent(body);
+      if (!event || event.sessionId !== id) throw new Error("TEXT_REPLY_UNAVAILABLE");
+      if (event.outcome === "PROVIDER_UNAVAILABLE") {
+        // Fallback RETRY: keep the session and the draft.
+        setError("PROVIDER_UNAVAILABLE");
+        return;
+      }
+      if (event.outcome !== "REPLY") {
+        // The relay has closed the session (event.sessionClosed); start fresh on the next message.
         session.current = null;
         setDraft("");
         setExchanges([]);
-        if (result.route === "FIXED_RESOURCES") setResources(true);
+        if (event.outcome === "FIXED_RESOURCES") setResources(true);
         else setError("RESPONSE_NOT_PERMITTED");
         return;
       }
-      if (!result || !("text" in result) || result.sessionId !== id ||
-          typeof result.text !== "string" || !result.text.trim() || result.text.length > 8000)
-        throw new Error("TEXT_REPLY_UNAVAILABLE");
-      setExchanges((previous) => [...previous, { question, reply: result.text }]);
+      setExchanges((previous) => [...previous, { question, reply: event.reply }]);
       setDraft("");
     } catch (cause) {
       if (pending.current !== controller) return;

@@ -89,6 +89,9 @@ export class ConversationSafetyPolicy {
     )
       throw new VoiceError("POLICY_NOT_CONFIGURED");
   }
+  get version() {
+    return this.rules.version;
+  }
   private result(route: SafetyRoute, reasonCode: string): SafetyDecision {
     return { route, reasonCode, policyVersion: this.rules.version };
   }
@@ -174,3 +177,5 @@ export async function processVoiceTurn(options: {
   if (outputDecision.route !== "PERMITTED") return { decision: outputDecision };
   return { decision: outputDecision, candidate };
 }
+
+export * from "./safety-event.js";
