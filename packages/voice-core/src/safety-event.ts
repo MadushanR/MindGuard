@@ -119,3 +119,121 @@ export function parseTextSafetyEvent(value: unknown): TextSafetyEvent | null {
   if ("reply" in v) return null;
   return { ...base, outcome, ...rule } as TextSafetyEvent;
 }
+
+/* ------------------------------------------------------------------------------------------------------------
+ * PMP-193: completed voice turns.
+ *
+ * One event answers each voice turn that reached a decision. Correlation is the session, the provider's turn
+ * (input item) ID and the relay's turn generation; a client ignores an event that does not match its current
+ * turn. A transcript that is missing, late or belongs to another turn is never treated as safe: a wrong-turn
+ * transcript is discarded, and if the current turn's completed transcript does not arrive the turn ends with
+ * TRANSCRIPT_UNAVAILABLE. Superseded turns (new speech, interrupt, mute, stop) get no event at all.
+ * ---------------------------------------------------------------------------------------------------------- */
+export const VOICE_SAFETY_CONTRACT = "mindguard.voice-turn-safety-event/v1" as const;
+/** Base64 PCM16 limit for one approved reply, matching the client's playback limit. */
+export const VOICE_AUDIO_LIMIT = 2000000;
+
+export type VoiceTurnOutcome = "REPLY" | "FIXED_RESOURCES" | "BLOCKED" | "TRANSCRIPT_UNAVAILABLE" | "PROVIDER_UNAVAILABLE";
+/** TEXT_OR_END: voice has stopped; offer the text fallback or end. */
+export type VoiceTurnFallback = Exclude<TextSafetyFallback, "RETRY"> | "TEXT_OR_END";
+
+export const VOICE_TURN_OUTCOMES = {
+  REPLY: { fallback: "NONE", sessionClosed: false },
+  FIXED_RESOURCES: { fallback: "SHOW_REVIEWED_RESOURCES", sessionClosed: true },
+  BLOCKED: { fallback: "REPHRASE_OR_RESOURCES", sessionClosed: true },
+  TRANSCRIPT_UNAVAILABLE: { fallback: "TEXT_OR_END", sessionClosed: true },
+  PROVIDER_UNAVAILABLE: { fallback: "TEXT_OR_END", sessionClosed: true },
+} as const satisfies Record<VoiceTurnOutcome, { fallback: VoiceTurnFallback; sessionClosed: boolean }>;
+
+/** Reason codes for TRANSCRIPT_UNAVAILABLE. */
+export const TRANSCRIPT_FAILURE_CODES = ["TRANSCRIPT_TIMEOUT", "TRANSCRIPT_UNAVAILABLE"] as const;
+
+interface VoiceTurnEventBase<O extends VoiceTurnOutcome> {
+  contract: typeof VOICE_SAFETY_CONTRACT;
+  source: "voice";
+  sessionId: string;
+  turnId: string;
+  /** The relay's turn generation; together with turnId it identifies exactly one turn. */
+  generation: number;
+  outcome: O;
+  reasonCode: string;
+  policyVersion: string;
+  fallback: (typeof VOICE_TURN_OUTCOMES)[O]["fallback"];
+  sessionClosed: (typeof VOICE_TURN_OUTCOMES)[O]["sessionClosed"];
+}
+export interface ApprovedVoiceAudio {
+  format: "pcm16";
+  sampleRate: 24000;
+  data: string;
+}
+export type VoiceReplyEvent = VoiceTurnEventBase<"REPLY"> & { audio: ApprovedVoiceAudio };
+export type VoiceTurnSafetyEvent =
+  | VoiceReplyEvent
+  | VoiceTurnEventBase<"FIXED_RESOURCES">
+  | VoiceTurnEventBase<"BLOCKED">
+  | VoiceTurnEventBase<"TRANSCRIPT_UNAVAILABLE">
+  | VoiceTurnEventBase<"PROVIDER_UNAVAILABLE">;
+
+export interface VoiceTurnRef extends TextTurnRef {
+  generation: number;
+}
+
+function voiceEvent<O extends VoiceTurnOutcome>(ref: VoiceTurnRef, outcome: O, reasonCode: string) {
+  return {
+    contract: VOICE_SAFETY_CONTRACT,
+    source: "voice",
+    sessionId: ref.sessionId,
+    turnId: ref.turnId,
+    generation: ref.generation,
+    outcome,
+    reasonCode,
+    policyVersion: ref.policyVersion,
+    ...VOICE_TURN_OUTCOMES[outcome],
+  } as VoiceTurnEventBase<O>;
+}
+
+export function voiceReplyEvent(ref: VoiceTurnRef, audio: string, reasonCode = "OUTPUT_ALLOWED"): VoiceReplyEvent {
+  return { ...voiceEvent(ref, "REPLY", reasonCode), audio: { format: "pcm16", sampleRate: 24000, data: audio } };
+}
+export function voiceDecisionEvent(ref: VoiceTurnRef, decision: TextSafetyDecision): VoiceTurnSafetyEvent {
+  if (decision.route === "PERMITTED") throw new Error("A permitted decision needs approved audio; use voiceReplyEvent.");
+  const decided = { ...ref, policyVersion: decision.policyVersion };
+  return decision.route === "FIXED_RESOURCES"
+    ? voiceEvent(decided, "FIXED_RESOURCES", decision.reasonCode)
+    : voiceEvent(decided, "BLOCKED", decision.reasonCode);
+}
+export function voiceTranscriptFailureEvent(ref: VoiceTurnRef, reasonCode: (typeof TRANSCRIPT_FAILURE_CODES)[number]): VoiceTurnSafetyEvent {
+  return voiceEvent(ref, "TRANSCRIPT_UNAVAILABLE", reasonCode);
+}
+export function voiceProviderFailureEvent(ref: VoiceTurnRef, reasonCode: string): VoiceTurnSafetyEvent {
+  return voiceEvent(ref, "PROVIDER_UNAVAILABLE", /^[A-Z][A-Z0-9_]*$/.test(reasonCode) ? reasonCode : "PROVIDER_FAILURE");
+}
+
+const base64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** Strict parser for voice turn events. Same rules as parseTextSafetyEvent, plus generation and audio checks. */
+export function parseVoiceTurnSafetyEvent(value: unknown): VoiceTurnSafetyEvent | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (v.contract !== VOICE_SAFETY_CONTRACT || v.source !== "voice") return null;
+  if (typeof v.outcome !== "string" || !Object.prototype.hasOwnProperty.call(VOICE_TURN_OUTCOMES, v.outcome)) return null;
+  const outcome = v.outcome as VoiceTurnOutcome;
+  const rule = VOICE_TURN_OUTCOMES[outcome];
+  if (v.fallback !== rule.fallback || v.sessionClosed !== rule.sessionClosed) return null;
+  if (!text(v.sessionId) || !text(v.turnId) || !text(v.policyVersion) || !text(v.reasonCode, 64) ||
+      !/^[A-Z][A-Z0-9_]*$/.test(v.reasonCode)) return null;
+  if (typeof v.generation !== "number" || !Number.isSafeInteger(v.generation) || v.generation < 1) return null;
+  if (outcome === "TRANSCRIPT_UNAVAILABLE" && !(TRANSCRIPT_FAILURE_CODES as readonly string[]).includes(v.reasonCode)) return null;
+  const base = {
+    contract: VOICE_SAFETY_CONTRACT as typeof VOICE_SAFETY_CONTRACT, source: "voice" as const,
+    sessionId: v.sessionId, turnId: v.turnId, generation: v.generation, reasonCode: v.reasonCode, policyVersion: v.policyVersion,
+  };
+  if (outcome === "REPLY") {
+    const a = v.audio as Record<string, unknown> | undefined;
+    if (!a || typeof a !== "object" || a.format !== "pcm16" || a.sampleRate !== 24000 || typeof a.data !== "string" ||
+        !a.data.length || a.data.length > VOICE_AUDIO_LIMIT || !base64.test(a.data)) return null;
+    return { ...base, outcome, ...VOICE_TURN_OUTCOMES.REPLY, audio: { format: "pcm16", sampleRate: 24000, data: a.data } };
+  }
+  if ("audio" in v || "reply" in v) return null;
+  return { ...base, outcome, ...rule } as VoiceTurnSafetyEvent;
+}

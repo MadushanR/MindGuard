@@ -16,6 +16,12 @@ import {
   textDecisionEvent,
   textProviderFailureEvent,
   textReplyEvent,
+  voiceDecisionEvent,
+  voiceProviderFailureEvent,
+  voiceReplyEvent,
+  voiceTranscriptFailureEvent,
+  type VoiceTurnRef,
+  type VoiceTurnSafetyEvent,
 } from "@mindguard/voice-core";
 import { CognitoVoiceAccess, processingDisclosure, type Principal } from "./access.js";
 import { LocalDemo } from "./local-demo.js";
@@ -382,6 +388,8 @@ wss.on("connection", (ws, request) => {
     windowAt = Date.now(),
     isMuted = false,
     authenticating = false;
+  /** PMP-193: the one turn that may still receive a turn.outcome event. Cleared when it is superseded. */
+  let activeTurn: VoiceTurnRef | undefined;
   let turnTimer: ReturnType<typeof setTimeout> | undefined,
     pendingDelivery:
       | {
@@ -401,6 +409,7 @@ wss.on("connection", (ws, request) => {
     }
   };
   const cancel = () => {
+    activeTurn = undefined;
     state?.session.cancel();
     abort?.abort();
     provider?.cancelPendingReply();
@@ -421,6 +430,20 @@ wss.on("connection", (ws, request) => {
   const fail = (code: string) => {
     send({ type: "error", code });
     stop();
+  };
+  /** Sends the outcome for the active turn (if it is still current) and closes the session when the outcome says so. */
+  const outcome = (event: VoiceTurnSafetyEvent) => {
+    send({ type: "turn.outcome", event });
+    if (event.sessionClosed) stop();
+  };
+  /** A failure during a turn becomes that turn's outcome; outside a turn it stays a session error. */
+  const turnFailure = (code: string) => {
+    const turn = activeTurn;
+    if (!turn || !state?.session.isCurrent(turn.turnId, turn.generation)) return fail(code);
+    activeTurn = undefined;
+    outcome(code === "TRANSCRIPT_UNAVAILABLE"
+      ? voiceTranscriptFailureEvent(turn, "TRANSCRIPT_UNAVAILABLE")
+      : voiceProviderFailureEvent(turn, code));
   };
   const handshake = setTimeout(() => {
     if (!state) ws.close(1008);
@@ -475,19 +498,26 @@ wss.on("connection", (ws, request) => {
           maxAudioBytes: 1440000,
           baseUrl: realtimeBaseUrl,
         });
-        provider.on("failure", (code: string) => fail(code));
+        provider.on("failure", (code: string) => turnFailure(code));
         provider.on("speech", (itemId: string) => {
           if (!state || isMuted || typeof itemId !== "string") return;
           lastInput = Date.now();
           cancel();
           const generation = state.session.beginTurn(itemId);
+          const turn: VoiceTurnRef = { sessionId: state.session.id, turnId: itemId, generation, policyVersion: policy!.version };
+          activeTurn = turn;
           send({
             type: "turn.started",
             sessionId: state.session.id,
             turnId: itemId,
             generation,
           });
-          turnTimer = setTimeout(() => fail("TRANSCRIPT_TIMEOUT"), 45000);
+          // A missing or late completed transcript is never treated as safe.
+          turnTimer = setTimeout(() => {
+            if (activeTurn !== turn || !state?.session.isCurrent(turn.turnId, turn.generation)) return;
+            activeTurn = undefined;
+            outcome(voiceTranscriptFailureEvent(turn, "TRANSCRIPT_TIMEOUT"));
+          }, Number(process.env.TRANSCRIPT_TIMEOUT_MS ?? 45000));
         });
         provider.on("speechEnd", () =>
           send({ type: "state", state: "processing" }),
@@ -496,8 +526,10 @@ wss.on("connection", (ws, request) => {
           "transcript",
           async ({ itemId, text }: { itemId: string; text: string }) => {
             try {
-              if (!state || isMuted || state.session.currentTurnId !== itemId)
+              // A transcript for any other turn is discarded; the current turn keeps waiting for its own.
+              if (!state || isMuted || state.session.currentTurnId !== itemId || activeTurn?.turnId !== itemId)
                 return;
+              const turn = activeTurn;
               if (turnTimer) clearTimeout(turnTimer);
               // beginTurn is intentionally not called here: only the current speech event creates authority.
               const current = state;
@@ -522,14 +554,10 @@ wss.on("connection", (ws, request) => {
                 context: current.context,
                 signal: abort.signal,
               });
-              if (!current.session.isCurrent(itemId, generation)) return;
+              if (!current.session.isCurrent(itemId, generation) || activeTurn !== turn) return;
               if (!result.candidate) {
-                send({
-                  type: "route",
-                  route: result.decision.route,
-                  reason: result.decision.reasonCode,
-                });
-                stop();
+                activeTurn = undefined;
+                outcome(voiceDecisionEvent(turn, result.decision));
                 return;
               }
               pendingDelivery = {
@@ -538,22 +566,14 @@ wss.on("connection", (ws, request) => {
                 transcript: text,
                 reply: result.candidate.transcript,
               };
-              send({
-                type: "reply.approved",
-                sessionId: current.session.id,
-                turnId: itemId,
-                generation,
-                audio: result.candidate.audio,
-                format: "pcm16",
-                sampleRate: 24000,
-              });
+              outcome(voiceReplyEvent(turn, result.candidate.audio, result.decision.reasonCode));
             } catch (error) {
               if (
                 error instanceof VoiceError &&
                 ["CANCELLED", "STALE_TURN"].includes(error.code)
               )
                 return;
-              fail(error instanceof VoiceError ? error.code : "TURN_FAILED");
+              turnFailure(error instanceof VoiceError ? error.code : "TURN_FAILED");
             }
           },
         );
@@ -602,6 +622,7 @@ wss.on("connection", (ws, request) => {
         );
         state.context = state.context.slice(-6);
         pendingDelivery = undefined;
+        activeTurn = undefined;
         send({ type: "state", state: "listening" });
         return;
       }

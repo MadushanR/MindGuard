@@ -1,3 +1,5 @@
+import { parseVoiceTurnSafetyEvent } from "@mindguard/contracts";
+
 /** Live voice application boundary. Audio and transport implementations are injected. */
 export type LiveVoiceState =
   | "ready"
@@ -251,27 +253,37 @@ export class VoiceSessionController {
         generation: event.generation as number,
       };
       this.publish("listening");
-    } else if (event.type === "reply.approved") {
+    } else if (event.type === "turn.outcome") {
+      // PMP-193: one versioned outcome per completed voice turn.
+      const outcome = parseVoiceTurnSafetyEvent(event.event);
+      if (!outcome) throw new Error("INVALID_SERVER_EVENT");
+      if (outcome.sessionId !== this.sessionId) return false;
+      if (outcome.sessionClosed) {
+        // The relay has already closed this session, so act on it even if the turn was interrupted locally;
+        // otherwise the closed socket would look like a dropped connection and trigger a reconnect.
+        if (outcome.outcome === "FIXED_RESOURCES" || outcome.outcome === "BLOCKED") {
+          this.stop();
+          this.publish("error", {
+            error: "RESPONSE_NOT_PERMITTED",
+            resourceRoute: outcome.outcome === "FIXED_RESOURCES",
+          });
+          return false;
+        }
+        throw new Error(outcome.reasonCode);
+      }
       const turn = this.currentTurn;
       if (
+        outcome.outcome !== "REPLY" ||
         !turn ||
         this.muted ||
-        event.sessionId !== turn.sessionId ||
-        event.turnId !== turn.turnId ||
-        event.generation !== turn.generation
+        outcome.turnId !== turn.turnId ||
+        outcome.generation !== turn.generation
       )
         return false;
       if (this.playingTurn === turn) return false;
-      if (
-        typeof event.audio !== "string" ||
-        event.audio.length > 2000000 ||
-        event.format !== "pcm16" ||
-        event.sampleRate !== 24000
-      )
-        throw new Error("INVALID_APPROVED_AUDIO");
       this.publish("speaking");
       this.playingTurn = turn;
-      await this.audio.playApprovedReply(event.audio, event.sampleRate);
+      await this.audio.playApprovedReply(outcome.audio.data, outcome.audio.sampleRate);
       if (epoch !== this.epoch || this.currentTurn !== turn || this.muted)
         return false;
       this.send({ type: "playback.completed", turnId: turn.turnId });
@@ -288,12 +300,6 @@ export class VoiceSessionController {
       throw new Error(
         typeof event.code === "string" ? event.code : "VOICE_FAILED",
       );
-    } else if (event.type === "route") {
-      this.stop();
-      this.publish("error", {
-        error: "RESPONSE_NOT_PERMITTED",
-        resourceRoute: event.route === "FIXED_RESOURCES",
-      });
     }
     return false;
   }

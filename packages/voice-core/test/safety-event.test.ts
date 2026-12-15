@@ -10,6 +10,14 @@ import {
   textProviderFailureEvent,
   textReplyEvent,
   type TextSafetyEvent,
+  VOICE_SAFETY_CONTRACT,
+  VOICE_TURN_OUTCOMES,
+  parseVoiceTurnSafetyEvent,
+  voiceDecisionEvent,
+  voiceProviderFailureEvent,
+  voiceReplyEvent,
+  voiceTranscriptFailureEvent,
+  type VoiceTurnSafetyEvent,
 } from "../src/index.js";
 
 const ref = { sessionId: "session-1", turnId: "turn-1", policyVersion: "TEST-ONLY" };
@@ -80,4 +88,68 @@ test("unknown extra fields are ignored and not copied through", () => {
   const parsed = parseTextSafetyEvent({ ...textReplyEvent(ref, "Hi"), futureField: "x" });
   assert.ok(parsed);
   assert.equal("futureField" in parsed, false);
+});
+
+// PMP-193: completed voice turns.
+const voiceRef = { ...ref, generation: 3 };
+const audio = Buffer.from("synthetic pcm").toString("base64");
+
+test("voice outcomes fix their fallback, and every voice failure closes the session with TEXT_OR_END", () => {
+  assert.equal(VOICE_SAFETY_CONTRACT, "mindguard.voice-turn-safety-event/v1");
+  assert.deepEqual(VOICE_TURN_OUTCOMES, {
+    REPLY: { fallback: "NONE", sessionClosed: false },
+    FIXED_RESOURCES: { fallback: "SHOW_REVIEWED_RESOURCES", sessionClosed: true },
+    BLOCKED: { fallback: "REPHRASE_OR_RESOURCES", sessionClosed: true },
+    TRANSCRIPT_UNAVAILABLE: { fallback: "TEXT_OR_END", sessionClosed: true },
+    PROVIDER_UNAVAILABLE: { fallback: "TEXT_OR_END", sessionClosed: true },
+  });
+});
+
+test("voice producer helpers round-trip through the parser and keep turn correlation", () => {
+  const events: VoiceTurnSafetyEvent[] = [
+    voiceReplyEvent(voiceRef, audio),
+    voiceDecisionEvent(voiceRef, { route: "FIXED_RESOURCES", reasonCode: "REVIEWED_RULE_MATCH", policyVersion: "v" }),
+    voiceDecisionEvent(voiceRef, { route: "BLOCKED", reasonCode: "INVALID_TRANSCRIPT", policyVersion: "v" }),
+    voiceTranscriptFailureEvent(voiceRef, "TRANSCRIPT_TIMEOUT"),
+    voiceTranscriptFailureEvent(voiceRef, "TRANSCRIPT_UNAVAILABLE"),
+    voiceProviderFailureEvent(voiceRef, "PROVIDER_DISCONNECTED"),
+  ];
+  for (const event of events) {
+    assert.deepEqual(parseVoiceTurnSafetyEvent(JSON.parse(JSON.stringify(event))), event);
+    assert.equal(event.turnId, "turn-1");
+    assert.equal(event.generation, 3);
+    assert.equal(event.source, "voice");
+  }
+  assert.equal(voiceProviderFailureEvent(voiceRef, "not a code").reasonCode, "PROVIDER_FAILURE");
+});
+
+test("text and voice events are not interchangeable", () => {
+  assert.equal(parseTextSafetyEvent(voiceReplyEvent(voiceRef, audio)), null);
+  assert.equal(parseVoiceTurnSafetyEvent(textReplyEvent(ref, "hi")), null);
+});
+
+test("the voice parser rejects missing correlation, bad audio and unsafe transcript states", () => {
+  const reply = voiceReplyEvent(voiceRef, audio);
+  const transcript = voiceTranscriptFailureEvent(voiceRef, "TRANSCRIPT_TIMEOUT");
+  const fixed = voiceDecisionEvent(voiceRef, { route: "FIXED_RESOURCES", reasonCode: "REVIEWED_RULE_MATCH", policyVersion: "v" });
+  const bad: unknown[] = [
+    { ...reply, generation: undefined },
+    { ...reply, generation: 0 },
+    { ...reply, generation: 1.5 },
+    { ...reply, generation: "3" },
+    { ...reply, turnId: "" },
+    { ...reply, audio: undefined },
+    { ...reply, audio: { ...reply.audio, format: "mp3" } },
+    { ...reply, audio: { ...reply.audio, sampleRate: 16000 } },
+    { ...reply, audio: { ...reply.audio, data: "" } },
+    { ...reply, audio: { ...reply.audio, data: "not base64!" } },
+    { ...reply, audio: { ...reply.audio, data: "A".repeat(2000004) } },
+    { ...reply, sessionClosed: true },
+    { ...transcript, reasonCode: "WRONG_TURN" },
+    { ...transcript, sessionClosed: false },
+    { ...transcript, fallback: "NONE" },
+    { ...fixed, audio: reply.audio },
+    { ...fixed, reply: "generated" },
+  ];
+  for (const value of bad) assert.equal(parseVoiceTurnSafetyEvent(value), null, JSON.stringify(value).slice(0, 160));
 });

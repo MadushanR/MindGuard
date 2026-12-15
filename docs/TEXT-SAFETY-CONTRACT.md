@@ -52,3 +52,34 @@ extra fields are ignored and not copied through.
 
 The fake provider is reachable only through `OPENAI_REALTIME_URL`, which the relay honours only in local demo mode
 and only for a `ws://` loopback address.
+
+# Voice turn extension (PMP-193)
+
+Version: `mindguard.voice-turn-safety-event/v1`, in the same module. The relay sends it on the voice socket as
+`{ "type": "turn.outcome", "event": ... }`. It replaces the earlier `reply.approved` and `route` messages.
+
+**Correlation.** `sessionId`, `turnId` (the provider's input item) and `generation` (the relay's turn counter)
+identify exactly one turn. Only a provider speech event creates a turn. A completed transcript is checked only if it
+belongs to the active turn.
+
+| Outcome | `fallback` | `sessionClosed` | When |
+|---|---|---|---|
+| `REPLY` | `NONE` | false | The completed transcript and the generated reply passed the policy. Carries `audio` (`pcm16`, 24 kHz, base64). |
+| `FIXED_RESOURCES` | `SHOW_REVIEWED_RESOURCES` | true | The transcript matched a reviewed input rule. No generation. |
+| `BLOCKED` | `REPHRASE_OR_RESOURCES` | true | The transcript was invalid or stale, or the reply matched an output rule. The audio is discarded. |
+| `TRANSCRIPT_UNAVAILABLE` | `TEXT_OR_END` | true | `TRANSCRIPT_TIMEOUT`: the active turn's completed transcript did not arrive in time (missing, delayed, or only a transcript for another turn). `TRANSCRIPT_UNAVAILABLE`: the provider reported transcription failure. |
+| `PROVIDER_UNAVAILABLE` | `TEXT_OR_END` | true | The provider failed during the turn. |
+
+**Never treated as safe:** an incomplete, interrupted, missing, late or wrong-turn transcript. A wrong-turn
+transcript is discarded, and the active turn then ends with `TRANSCRIPT_TIMEOUT`. A turn superseded by new speech,
+an interrupt, mute or stop gets no outcome at all. A provider failure outside any turn stays a plain
+`{ "type": "error" }` session event.
+
+**Client.** The app plays only a `REPLY` that matches its current turn and generation. It acts on any
+session-closing outcome for its session, even after a local interrupt, so a fixed-resource stop is never mistaken for
+a dropped connection. `TRANSCRIPT_UNAVAILABLE` and `PROVIDER_UNAVAILABLE` end voice with their reason code, and the
+app offers the text fallback (PMP-262).
+
+Tests: `packages/voice-core/test/safety-event.test.ts`, `apps/voice-relay/test/voice-turn-contract.test.mjs`
+(real relay socket with a loopback fake provider), and `apps/mobile/src/features/ai/__tests__/liveVoice.test.ts`.
+`TRANSCRIPT_TIMEOUT_MS` (default 45000) sets the transcript wait.
