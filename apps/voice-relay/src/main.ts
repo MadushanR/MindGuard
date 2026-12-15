@@ -610,6 +610,14 @@ wss.on("connection", (ws, request) => {
         send({ type: "state", state: isMuted ? "muted" : "listening" });
         return;
       }
+      if (e.type === "playback.completed" && typeof e.turnId === "string" && !(
+        pendingDelivery &&
+        e.turnId === pendingDelivery.turnId &&
+        state.session.isCurrent(e.turnId, pendingDelivery.generation)
+      ))
+        // A late acknowledgement for a superseded turn (new speech arrived as playback ended) is ignored:
+        // it must not add the unheard reply to context, and it must not end the session.
+        return;
       if (
         e.type === "playback.completed" &&
         pendingDelivery &&

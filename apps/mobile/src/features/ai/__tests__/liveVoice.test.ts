@@ -248,3 +248,48 @@ test("malformed outcomes are rejected and outcomes for another session are ignor
   expect(h.updates.at(-1)).toMatchObject({ state: "error", error: "INVALID_SERVER_EVENT" });
   expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
 });
+
+// PMP-164 client scenarios: visible state and microphone status (IDs in docs/VOICE-SAFETY-SCENARIOS.md).
+test("VS-10 client: mute shows muted with the microphone off and drops a reply for the muted turn", async () => {
+  const h = setup();
+  await h.start();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.client.setMuted(true);
+  expect(h.updates.at(-1)).toMatchObject({ state: "muted", microphoneActive: false });
+  expect(h.audio.stopCapture).toHaveBeenCalled();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "while-muted", generation: 2 });
+  await h.event(approved("t", 1));
+  expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
+  expect(h.updates.at(-1)?.state).toBe("muted");
+});
+
+test("VS-08 client: speaking over Zen stops playback, returns to listening and keeps the connection", async () => {
+  const h = setup();
+  await h.start();
+  h.audio.playApprovedReply = jest.fn(() => new Promise<void>(() => {}));
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event(approved("t", 1));
+  expect(h.updates.at(-1)?.state).toBe("speaking");
+  h.client.interrupt();
+  expect(h.audio.stopPlayback).toHaveBeenCalled();
+  expect(h.updates.at(-1)).toMatchObject({ state: "listening" });
+  expect(h.sent.at(-1)).toMatchObject({ type: "interrupt", turnId: "t", generation: 1 });
+  expect(h.socket.close).not.toHaveBeenCalled();
+});
+
+test("VS-09 client: transport loss shows reconnecting, separate from an interruption", async () => {
+  const h = setup();
+  await h.start();
+  h.socket.onclose?.();
+  await h.tick();
+  expect(h.updates.at(-1)).toMatchObject({ state: "reconnecting", microphoneActive: false, error: "CONNECTION_CLOSED" });
+  h.client.stop();
+});
+
+test("VS-01 client: a transcript timeout outcome ends voice with the microphone off", async () => {
+  const h = setup();
+  await h.start();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event({ type: "turn.outcome", event: voiceTranscriptFailureEvent(turnRef("t", 1), "TRANSCRIPT_TIMEOUT") });
+  expect(h.updates.at(-1)).toMatchObject({ state: "error", microphoneActive: false, error: "TRANSCRIPT_TIMEOUT" });
+});
