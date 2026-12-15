@@ -12,7 +12,7 @@ import { startRelay } from "./relay-harness.mjs";
 async function fakeProvider(t) {
   const server = new WebSocketServer({ port: 0, host: "127.0.0.1" });
   await once(server, "listening");
-  const state = { mode: "reply", reply: "A calm, synthetic reply.", connections: 0 };
+  const state = { mode: "reply", reply: "A calm, synthetic reply.", connections: 0, inputs: [] };
   server.on("connection", (socket) => {
     state.connections++;
     if (state.mode === "refuse-connection") return socket.close();
@@ -20,6 +20,8 @@ async function fakeProvider(t) {
       const e = JSON.parse(raw);
       if (e.type === "session.update") socket.send(JSON.stringify({ type: "session.updated" }));
       if (e.type !== "response.create") return;
+      // What the relay sent as context for this reply, as plain role/text pairs.
+      state.inputs.push((e.response.input ?? []).map((m) => ({ role: m.role, text: (m.content ?? []).map((c) => c.text).join("") })));
       if (state.mode === "drop") return socket.close();
       const id = "synthetic-response";
       socket.send(JSON.stringify({ type: "response.created", response: { id, metadata: e.response.metadata } }));
@@ -67,6 +69,7 @@ export async function chatHarness(t) {
     const response = await fetch(`${base}/sessions/${sessionId}/text`, { method: "POST", headers, body: JSON.stringify({ text }) });
     return { status: response.status, body: await response.json() };
   };
-  return { provider, open, send };
+  const close = (sessionId) => fetch(`${base}/sessions/${sessionId}`, { method: "DELETE", headers });
+  return { provider, open, send, close };
 }
 
