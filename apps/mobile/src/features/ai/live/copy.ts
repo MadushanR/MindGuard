@@ -24,6 +24,7 @@ const messages: Record<string, string> = {
   CONNECTION_TOO_SLOW: "The connection is too slow for voice. Attempting to reconnect.",
   TEXT_HANDOFF_UNAVAILABLE: "Voice stopped, but its context could not be transferred. You can start a fresh text chat.",
   TEXT_REPLY_UNAVAILABLE: "The text reply could not be completed. You can try again.",
+  PROVIDER_UNAVAILABLE: "Zen is unavailable right now. Your message is still here, so you can send it again.",
   RESPONSE_NOT_PERMITTED: "Zen could not provide that reply. You can try again or switch to text.",
   SERVICE_NOT_CONFIGURED: "The voice service is not ready. Please try again later.",
   ALLOWANCE_EXHAUSTED: "The daily voice-session allowance has been reached.",
