@@ -56,6 +56,30 @@ Not covered by this run: human listening, acoustic echo, physical microphones, n
 path (LocalDemo replaces them). The voice difference between Cedar and Coral was confirmed by the session's
 configured voice, not by listening.
 
+## December 14, 2026 interruption and recovery (PMP-115)
+
+`scripts/verify-voice-exceptions.cjs` was updated the same way (current screens, LocalDemo mode) and extended with
+the text fallback checks. `MINDGUARD_LOCAL_DEMO=1 node scripts/verify-voice-exceptions.cjs` passed with zero browser
+runtime errors (`artifacts/voice-exceptions-verification.json`):
+
+- `stop_immediately_ends_capture_and_transmission`
+- `navigation_ends_voice_capture`
+- `page_reload_drops_voice_identity`
+- `connection_loss_recovers_automatically`: a dropped socket reconnected, with the "Voice reconnected" notice
+- `unavailable_connection_stops_after_two_attempts`: offline, recovery stopped after exactly two attempts with no audio sent
+- `failed_recovery_offers_working_text_fallback`: Switch to text after failed recovery led to a working chat that
+  returned a real reply (the PMP-262 fix)
+- `switch_to_text_during_recovery_stops_voice`: choosing text while reconnecting stopped all audio frames
+
+Speaking interruption is covered by the PMP-10 journey: the synthetic input keeps speaking through playback, and
+the relay's turn handling (PMP-193, PMP-164) cancels superseded output and treats new speech as a fresh turn with its own
+safety check. The relay scenario tests VS-01 to VS-16 cover stale output, late transcripts and cancellation
+deterministically.
+
+Limit found: the text screen's code loads on demand on web. If the device is still offline when the user switches to
+text, that code cannot download until the connection returns. The run switches to text after the connection is back
+but while voice is still reconnecting.
+
 ## Safety evidence and limitations
 
 Unit tests verify transcript/session correlation, incomplete inputs, cancellation, access revocation, unsafe-output blocking, buffered output, final transcript requirements, mismatched output items, and rejection of synthetic policy versions. Cancellation before a provider response ID arrives is also covered.
