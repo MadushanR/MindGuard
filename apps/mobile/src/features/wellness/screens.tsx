@@ -30,6 +30,7 @@ import { validContactEmail } from "../security/recipients";
 import sharedInformationCopy from "../../../../../packages/fixtures/security/shared-information.json";
 import { EmotionTrends } from "./EmotionTrends";
 import { days, visibleObservations, weekDays, type Period } from "./trends";
+import { simulatedAvailability } from "./ingestion";
 import {
   metricInfo,
   metrics,
@@ -338,6 +339,11 @@ export function SourcesScreen() {
           }
           onPress={w.sync}
         />
+        {simulatedAvailability({ connected: w.watch === "connected", paused: w.paused, granted: metrics.filter((m) => w.permissions[m]) }) !== "AVAILABLE" ? (
+          <Notice>
+            Watch-free mode: no watch records are read. Conversations with Zen and support resources work without a watch.
+          </Notice>
+        ) : null}
         {w.syncFailed ? <Notice error>Demo sync failed. Turn off simulated sync failure, then retry. Records are unavailable until sync succeeds.</Notice> : null}
         <Copy kind="muted">
           {w.paused
@@ -355,6 +361,10 @@ export function SourcesScreen() {
         <Copy kind="heading">Sample scenario</Copy>
         <Copy kind="caption">
           Choose which synthetic data the demo watch supplies. Synthetic test data, not real health records.
+        </Copy>
+        <Copy kind="caption">
+          Records arrive through a simulated Wear OS watch (Health Services and Health Connect record types) and are
+          checked for source, time, permission, range and duplicates before any trend uses them.
         </Copy>
         <View style={styles.row}>
           {datasets.map((d) => (
