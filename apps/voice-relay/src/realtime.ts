@@ -35,6 +35,8 @@ export class OpenAIConversationAdapter extends EventEmitter {
       voice: string;
       timeoutMs: number;
       maxAudioBytes: number;
+      /** Test-only override for a local fake provider; main.ts allows it only in local demo mode on loopback. */
+      baseUrl?: string;
     },
     private connect: (
       url: string,
@@ -45,7 +47,7 @@ export class OpenAIConversationAdapter extends EventEmitter {
   }
   async openControlledVoice(modality: "audio" | "text" = "audio") {
     const ws = this.connect(
-      `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(this.config.model)}`,
+      `${this.config.baseUrl ?? "wss://api.openai.com/v1/realtime"}?model=${encodeURIComponent(this.config.model)}`,
       {
         headers: { Authorization: `Bearer ${this.config.key}` },
         maxPayload: 2 * 1024 * 1024,

@@ -13,6 +13,9 @@ import {
   ConversationSafetyPolicy,
   VoiceError,
   processVoiceTurn,
+  textDecisionEvent,
+  textProviderFailureEvent,
+  textReplyEvent,
 } from "@mindguard/voice-core";
 import { CognitoVoiceAccess, processingDisclosure, type Principal } from "./access.js";
 import { LocalDemo } from "./local-demo.js";
@@ -34,6 +37,15 @@ const required = [
   "ALLOWED_ORIGINS",
 ];
 const missing = required.filter((k) => !process.env[k]);
+/** A fake Realtime endpoint for automated tests. Ignored unless local demo mode is on and it is a loopback URL. */
+const realtimeBaseUrl = (() => {
+  const value = process.env.OPENAI_REALTIME_URL;
+  if (!demo || !value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "ws:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ? value : undefined;
+  } catch { return undefined; }
+})();
 const origins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:8081").split(
   ",",
 );
@@ -227,10 +239,17 @@ api.post("/sessions/:id/handoff", async (req: AuthRequest, res, next) => {
     res.json({ sessionId: id, expiresAt: session.expiresAt, messages: context });
   } catch (error) { next(error); }
 });
+/** Errors that mean the AI provider failed this turn, as opposed to access, consent or session problems. */
+const providerFailureCodes = new Set([
+  "CANCELLED", "STALE_TURN", "INVALID_PROVIDER_REPLY", "REPLY_LIMIT", "TRANSCRIPT_UNAVAILABLE",
+]);
+// PMP-189: every accepted text turn answers with one versioned TextSafetyEvent (@mindguard/voice-core).
 api.post("/sessions/:id/text", async (req: AuthRequest, res, next) => {
   let provider: OpenAIConversationAdapter | undefined;
   let current: ReturnType<typeof sessions.get>;
   let acquired = false;
+  let turn: { sessionId: string; turnId: string; policyVersion: string } | undefined;
+  let providerFailed = false;
   const abort = new AbortController();
   const disconnected = () => {
     if (!res.writableEnded) {
@@ -261,20 +280,21 @@ api.post("/sessions/:id/text", async (req: AuthRequest, res, next) => {
     acquired = true;
     const target = current;
     const turnId = randomUUID(), generation = target.session.beginTurn(turnId);
+    turn = { sessionId: target.session.id, turnId, policyVersion: policy!.version };
     provider = new OpenAIConversationAdapter({
       key: process.env.OPENAI_API_KEY!, model: process.env.OPENAI_REALTIME_MODEL!,
       transcriptionModel: process.env.OPENAI_TRANSCRIPTION_MODEL!, voice: process.env.OPENAI_VOICE ?? "marin",
-      timeoutMs: 30000, maxAudioBytes: 1440000,
+      timeoutMs: 30000, maxAudioBytes: 1440000, baseUrl: realtimeBaseUrl,
     });
     target.shutdown = () => { abort.abort(); target.session.stop(); target.context = []; provider?.close(); sessions.delete(target.session.id); };
-    provider.on("failure", () => abort.abort());
+    provider.on("failure", () => { providerFailed = true; abort.abort(); });
     // Keep input safety ahead of the provider connection as well as generation.
     const inputDecision = policy!.validateVoiceTurn(target.session, {
       sessionId: target.session.id, turnId, transcript: textInput, completed: true, interrupted: false,
     }, generation);
     if (inputDecision.route !== "PERMITTED") {
       target.shutdown();
-      return res.json({ route: inputDecision.route });
+      return res.json(textDecisionEvent(turn, inputDecision));
     }
     const modality = purpose === "chat" ? "text" : "audio";
     const adapter = provider;
@@ -292,13 +312,24 @@ api.post("/sessions/:id/text", async (req: AuthRequest, res, next) => {
     if (abort.signal.aborted || !target.session.isCurrent(turnId, generation)) throw new VoiceError("STALE_TURN");
     if (!result.candidate) {
       target.shutdown();
-      return res.json({ route: result.decision.route });
+      return res.json(textDecisionEvent(turn, result.decision));
     }
     const text = result.candidate.transcript;
     target.context.push({ role: "user", content: textInput }, { role: "assistant", content: text });
     target.context = target.context.slice(-6);
-    res.json({ text, sessionId: target.session.id });
-  } catch (error) { next(error); }
+    res.json(textReplyEvent(turn, text, result.decision.reasonCode));
+  } catch (error) {
+    // A provider failure keeps the session open so the user can resend the same draft (fallback RETRY).
+    // Access, consent and session errors keep their existing error responses.
+    const code = error instanceof VoiceError ? error.code : undefined;
+    const sessionStillUsable = current && sessions.get(current.session.id) === current && current.session.isActive();
+    if (turn && provider && !res.destroyed && sessionStillUsable &&
+        (providerFailed || code === undefined || code.startsWith("PROVIDER_") || providerFailureCodes.has(code))) {
+      current!.session.cancel();
+      return res.status(503).json(textProviderFailureEvent(turn, code && /^[A-Z][A-Z0-9_]*$/.test(code) ? code : "PROVIDER_FAILURE"));
+    }
+    next(error);
+  }
   finally {
     res.off("close", disconnected);
     if (current && acquired) current.busy = false;
@@ -442,6 +473,7 @@ wss.on("connection", (ws, request) => {
           voice: process.env.OPENAI_VOICE ?? "marin",
           timeoutMs: 30000,
           maxAudioBytes: 1440000,
+          baseUrl: realtimeBaseUrl,
         });
         provider.on("failure", (code: string) => fail(code));
         provider.on("speech", (itemId: string) => {

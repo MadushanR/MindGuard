@@ -7,6 +7,14 @@ import { VoiceSessionController, type TextHandoff, type VoiceUpdate } from "./Vo
 import { createVoiceIdentity, type VoiceIdentity, type VoiceIdentityPort } from "./identity";
 import { voiceRelayUrl } from "./config";
 import { useSecuritySessionOptional } from "../../security/SecuritySessionProvider";
+import { parseTextSafetyEvent } from "@mindguard/contracts";
+
+/** A non-2xx relay response. `body` keeps the parsed JSON so callers can read a safety event from it. */
+export class RelayError extends Error {
+  constructor(code: string, readonly body: unknown) {
+    super(code);
+  }
+}
 
 const initial: VoiceUpdate = { state: "ready", microphoneActive: false };
 function useVoiceProduct(identityPort?: VoiceIdentityPort) {
@@ -113,7 +121,7 @@ function useVoiceProduct(identityPort?: VoiceIdentityPort) {
     if (identity !== access.current) throw new Error("AUTH_EXPIRED");
     if (response.status === 204) return undefined as T;
     const result = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(result?.code ?? "TEXT_REPLY_UNAVAILABLE");
+    if (!response.ok) throw new RelayError(result?.code ?? "TEXT_REPLY_UNAVAILABLE", result);
     return result as T;
   }, [headers]);
   const setVoiceConsent = useCallback(async (allowed: boolean) => {
@@ -183,19 +191,21 @@ function useVoiceProduct(identityPort?: VoiceIdentityPort) {
       const response = await fetch(`${voiceRelayUrl()}/api/voice/sessions/${encodeURIComponent(value.sessionId)}/text`, {
         method: "POST", headers: headers(), body: JSON.stringify({ text }), signal: abort.signal,
       });
-      if (!response.ok) throw new Error("TEXT_REPLY_UNAVAILABLE");
-      const result = await response.json();
+      const body = await response.json().catch(() => null);
+      // PMP-189: only a well-formed safety event for this session is acted on.
+      const event = parseTextSafetyEvent(body);
       if (handoffRef.current !== value || abort.signal.aborted) return false;
-      if (result.route) {
+      if (!event || event.sessionId !== value.sessionId) throw new Error(response.ok ? "TEXT_REPLY_UNAVAILABLE" : body?.code ?? "TEXT_REPLY_UNAVAILABLE");
+      if (event.outcome === "PROVIDER_UNAVAILABLE") throw new Error("PROVIDER_UNAVAILABLE");
+      if (event.outcome !== "REPLY") {
         clearHandoff();
         setTextMode(true);
-        setUpdate({ state: "error", microphoneActive: false, resourceRoute: result.route === "FIXED_RESOURCES", error: "RESPONSE_NOT_PERMITTED" });
+        setUpdate({ state: "error", microphoneActive: false, resourceRoute: event.outcome === "FIXED_RESOURCES", error: "RESPONSE_NOT_PERMITTED" });
         setError("RESPONSE_NOT_PERMITTED");
         throw new Error("RESPONSE_NOT_PERMITTED");
       }
-      if (result.sessionId !== value.sessionId || typeof result.text !== "string" || result.text.length > 8000)
-        throw new Error("TEXT_REPLY_UNAVAILABLE");
-      const next: TextHandoff = { ...value, messages: [...value.messages, { role: "user", content: text }, { role: "assistant", content: result.text }].slice(-6) as TextHandoff["messages"] };
+      const reply = event.reply;
+      const next: TextHandoff = { ...value, messages: [...value.messages, { role: "user", content: text }, { role: "assistant", content: reply }].slice(-6) as TextHandoff["messages"] };
       handoffRef.current = next;
       setHandoff(next);
       return true;
