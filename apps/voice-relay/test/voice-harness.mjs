@@ -130,6 +130,11 @@ export async function voiceHarness(t, environment = {}) {
         fake.provider.speechStarted(itemId);
         return client.next((m) => m.type === "turn.started" && m.turnId === itemId);
       },
+      /** Ends the session the way the app does, so another can be opened. */
+      async close() {
+        if (!closed) client.send({ type: "stop" });
+        await client.waitClosed();
+      },
       outcome: (turnId) => client.next((m) => m.type === "turn.outcome" && (turnId === undefined || m.event?.turnId === turnId)),
     };
     client.send({ type: "authenticate", token, sessionId });

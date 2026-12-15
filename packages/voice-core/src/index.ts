@@ -179,3 +179,4 @@ export async function processVoiceTurn(options: {
 }
 
 export * from "./safety-event.js";
+export * from "./zen-voices.js";
