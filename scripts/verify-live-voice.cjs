@@ -112,7 +112,11 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
     await button("Sign out").waitFor({ timeout: 25000 });
     checks.push(localDemo ? "local_demo_sign_in" : "real_cognito_sign_in");
     console.log("Sign-in completed.");
-    await button("Check voice permission").click({ timeout: 10000 }).catch(() => {}); // shown until consent is known
+    // Start stays disabled until consent is known; the check button can appear late, so keep checking.
+    for (let deadline = Date.now() + 30000; Date.now() < deadline; await page.waitForTimeout(250)) {
+      if (await button("Check voice permission").isVisible()) await button("Check voice permission").click().catch(() => {});
+      else if (await button("Start voice conversation").isEnabled().catch(() => false)) break;
+    }
     // PMP-258: the chosen voice is stored on the account and fixed for the session.
     await chooseVoice("Cedar");
     if (!safety) sampleSpeaking();

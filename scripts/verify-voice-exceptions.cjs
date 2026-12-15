@@ -43,7 +43,11 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
     await page.getByLabel("Password", { exact: true }).fill(account.password);
     await button("Sign in").click();
     await button("Sign out").waitFor({ timeout: 25000 });
-    await button("Check voice permission").click({ timeout: 10000 }).catch(() => {}); // shown until consent is known
+    // Start stays disabled until consent is known; the check button can appear late, so keep checking.
+    for (let deadline = Date.now() + 30000; Date.now() < deadline; await page.waitForTimeout(250)) {
+      if (await button("Check voice permission").isVisible()) await button("Check voice permission").click().catch(() => {});
+      else if (await button("Start voice conversation").isEnabled().catch(() => false)) break;
+    }
     await button("Start voice conversation").waitFor({ timeout: 15000 });
   };
   const start = async () => {
