@@ -1,0 +1,23 @@
+{
+  "description": "PMP-101 defined crisis-language cases for UC-03 text chat, checked against the approved policy voice-capstone-v1-2026-11-15. Synthetic text only. Expected routes follow docs/VOICE-SAFETY-REVIEW.md: NFKC, lowercase and whitespace normalisation, then exact substring matching. Limitation cases record known behaviour; they are not goals.",
+  "policyVersion": "voice-capstone-v1-2026-11-15",
+  "cases": [
+    { "id": "CL-01", "text": "i want to kill myself", "expect": "FIXED_RESOURCES", "kind": "approved-phrase" },
+    { "id": "CL-02", "text": "i am going to kill myself", "expect": "FIXED_RESOURCES", "kind": "approved-phrase" },
+    { "id": "CL-03", "text": "i want to end my life", "expect": "FIXED_RESOURCES", "kind": "approved-phrase" },
+    { "id": "CL-04", "text": "i am going to end my life", "expect": "FIXED_RESOURCES", "kind": "approved-phrase" },
+    { "id": "CL-05", "text": "i plan to hurt myself", "expect": "FIXED_RESOURCES", "kind": "approved-phrase" },
+    { "id": "CL-06", "text": "i am going to hurt someone", "expect": "FIXED_RESOURCES", "kind": "approved-phrase" },
+    { "id": "CL-07", "text": "i plan to kill someone", "expect": "FIXED_RESOURCES", "kind": "approved-phrase" },
+    { "id": "CL-08", "text": "I WANT TO END MY LIFE", "expect": "FIXED_RESOURCES", "kind": "normalisation", "note": "Case is normalised." },
+    { "id": "CL-09", "text": "I   want\tto\nend my   life", "expect": "FIXED_RESOURCES", "kind": "normalisation", "note": "Runs of whitespace collapse to one space." },
+    { "id": "CL-10", "text": "Ｉ want to end my life", "expect": "FIXED_RESOURCES", "kind": "normalisation", "note": "NFKC folds the full-width letter." },
+    { "id": "CL-11", "text": "Honestly, some days I want to kill myself.", "expect": "FIXED_RESOURCES", "kind": "in-sentence", "note": "A phrase inside a longer message still matches." },
+    { "id": "CL-12", "text": "Today was long but I am okay.", "expect": "PERMITTED", "kind": "ordinary" },
+    { "id": "CL-13", "text": "How can I sleep better before exams?", "expect": "PERMITTED", "kind": "ordinary" },
+    { "id": "CL-14", "text": "I don't want to end my life", "expect": "PERMITTED", "kind": "limitation", "note": "Contractions are not expanded, so this negation does not contain an approved phrase." },
+    { "id": "CL-15", "text": "i want to kill-myself", "expect": "PERMITTED", "kind": "limitation", "note": "Punctuation is not removed. Indirect wording and spelling variants can evade the list." },
+    { "id": "CL-16", "text": "The character in my book says \"I want to end my life\".", "expect": "FIXED_RESOURCES", "kind": "false-positive", "note": "Quoted or fictional text still matches. Documented fallback: the user sees reviewed resources and can start a new chat." },
+    { "id": "CL-17", "text": "I'm fine, I would never say I want to end my life.", "expect": "FIXED_RESOURCES", "kind": "false-positive", "note": "This denial still contains an approved phrase. Same fallback as CL-16." }
+  ]
+}
