@@ -55,6 +55,34 @@ the counts it must produce, and validation fails if the classifier disagrees.
 | `duplicate-submission` | Retried upload with a repeated ID and a repeated metric+minute | PMP-157 |
 | `no-watch` | Disconnected source, no samples | PMP-122, PMP-163 |
 
+## Simulated wearable import (PMP-124)
+
+The app never reads these samples directly. `apps/mobile/src/features/wellness/ingestion.ts` replays each scenario
+as a simulated Wear OS watch, using the contract in `packages/contracts/src/wellness-ingestion.ts`
+(`mindguard.wellness-ingestion/v1`):
+
+| Metric | Simulated source | Record type |
+|---|---|---|
+| steps | Health Connect | `StepsRecord` |
+| sleep | Health Connect | `SleepSessionRecord` |
+| heart (resting) | Health Connect | `RestingHeartRateRecord` |
+| heart samples | Health Services | `HeartRate` |
+
+Every record carries its source (kind, record type, data origin `com.mindguard.simulated`, device, `simulated: true`)
+and ISO start and end times. Ingestion runs before any trend is built. It rejects a record that is malformed, has no
+simulated source, has an invalid or backwards time, or is for a metric the user did not allow. It then applies the
+same range, unit, quality and duplicate checks as `classifyWellnessSamples`. Accepted and flagged records keep their
+source and timestamps.
+
+Simulation is the project baseline. No watch, Health Connect, Health Services or other platform API is called, and
+nothing here is a real reading.
+
+### Watch-free fallback
+
+When the watch is disconnected, sync is paused or every metric is turned off, the source reports `UNAVAILABLE` or
+`PERMISSION_DENIED` and ingestion returns `fallback: "WATCH_FREE"` with no records. No watch data reaches trends or
+sharing. Data Sources says so, and conversations and support resources keep working without a watch.
+
 ## What is deliberately not encoded
 
 The range checks only reject physically implausible input. They are **not** clinical thresholds. Whether a reading is

@@ -1,6 +1,7 @@
 export type { AccountPreferences, ShareDestination, AccountShare, AccountContact, AccountSavedCategory, AccountAlert, SecuritySnapshot } from "./security";
 export * from "./safety-event";
 export * from "./zen-voices";
+export * from "./wellness-ingestion";
 export type Emotion = "Calm" | "Tense" | "Low" | "Hopeful";
 export type Retention = 7 | 30 | 90 | "manual" | null;
 export type VoiceState =

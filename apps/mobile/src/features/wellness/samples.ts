@@ -1,15 +1,15 @@
-import type { Observation } from "@mindguard/contracts";
+import type { IngestionRejectReason, Observation } from "@mindguard/contracts";
 import {
   classifyWellnessSamples,
   wellnessDemoPreviousWeek,
   wellnessRecords,
   wellnessSampleObservations,
   wellnessSampleScenarios,
-  type SampleResult,
   type WellnessSample,
   type WellnessSampleScenario,
 } from "@mindguard/fixtures";
 import { days, type Period } from "./trends";
+import { ingestWellnessBatch, readSimulatedSource, toSamples } from "./ingestion";
 
 // PMP-27: adapts the synthetic sample scenarios (packages/fixtures/wellness/samples.json) and the
 // original demo week (wearable.json) into one shape the wellness screens and sharing read.
@@ -35,7 +35,7 @@ export interface DayReadings {
 export interface RejectedSample {
   id: string;
   metric: string;
-  reason: Exclude<SampleResult["reason"], "ok" | "low-quality">;
+  reason: IngestionRejectReason;
 }
 /** One Monday–Sunday week of records. */
 export interface WeekData {
@@ -63,6 +63,10 @@ export const rejectionText: Record<RejectedSample["reason"], string> = {
   "unit-mismatch": "wrong unit",
   "out-of-range": "out of range",
   duplicate: "duplicate",
+  "missing-source": "no source",
+  "invalid-timestamp": "invalid time",
+  "not-permitted": "not permitted",
+  malformed: "malformed",
 };
 
 const WEEK_MINUTES = 7 * 1440;
@@ -118,14 +122,14 @@ function demoWeek(): WellnessDataset {
   };
 }
 
+/** Any fixed Monday: datasets only use minutes from the week start, so the date itself never shows. */
+const REFERENCE_MONDAY = Date.UTC(2026, 0, 5);
+
+/** PMP-124: every scenario reaches the trend builder through the simulated source and the ingestion contract. */
 export function scenarioDataset(scenario: WellnessSampleScenario): WellnessDataset {
-  const results = classifyWellnessSamples(scenario.samples);
-  const usable = usableSamples(scenario.samples, results);
-  const rejected = results.flatMap((r, i) =>
-    r.status === "rejected"
-      ? [{ id: r.id, metric: scenario.samples[i].metric, reason: r.reason as RejectedSample["reason"] }]
-      : [],
-  );
+  const ingested = ingestWellnessBatch(readSimulatedSource(scenario, REFERENCE_MONDAY), REFERENCE_MONDAY);
+  const usable = toSamples(ingested.records, REFERENCE_MONDAY);
+  const rejected: RejectedSample[] = ingested.rejected;
   return {
     id: scenario.id,
     title: scenario.title,
