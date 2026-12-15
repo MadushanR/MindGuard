@@ -29,6 +29,33 @@ Verified behaviors:
 
 These are browser tests with synthetic input, not human listening, acoustic echo-cancellation, or physical microphone measurements. The silent walkthrough recording shows UI transitions; it has no audio track. Real-service and storage assertions come from the test report and implementation checks, not from the video alone.
 
+## December 14, 2026 re-verification (PMP-10)
+
+`scripts/verify-live-voice.cjs` was updated to the current account screen and the `turn.outcome` event
+(PMP-193), and gained a LocalDemo mode (`MINDGUARD_LOCAL_DEMO=1`) that uses the built-in demo account instead of the
+Cognito test account. Transcription and replies are real OpenAI processing; only the microphone input is synthetic.
+
+Run: `scripts/voice-local.ps1 -Action Up -LocalDemo`, then `MINDGUARD_LOCAL_DEMO=1 node scripts/verify-live-voice.cjs`,
+and again with `VOICE_TEST_SCENARIO=safety`. Both passed, with zero browser runtime errors.
+
+Main journey (`artifacts/live-voice-verification.json`, 3 approved replies):
+
+- Sign-in, voice consent, and a session started deliberately with the button.
+- Real transcription produced a checked `REPLY`; playback completed and the app returned to listening.
+- A second turn followed without any record or finish control.
+- Interrupt returned to listening; mute stopped audio frames and unmute captured afresh.
+- Switch to text continued with a checked reply, and the transcript was not in saved storage.
+- Voice choice (PMP-258): sessions started with Cedar and then Coral reported those voices, and both returned real replies.
+- Revoking consent and signing out stopped voice.
+
+Safety journey (`artifacts/voice-safety-verification.json`): the completed transcript of the synthetic safety
+utterance matched the reviewed rule (`FIXED_RESOURCES`, `REVIEWED_RULE_MATCH`). No `REPLY` or reply audio arrived,
+capture stopped and Resources opened.
+
+Not covered by this run: human listening, acoustic echo, physical microphones, native devices and the Cognito/DynamoDB
+path (LocalDemo replaces them). The voice difference between Cedar and Coral was confirmed by the session's
+configured voice, not by listening.
+
 ## Safety evidence and limitations
 
 Unit tests verify transcript/session correlation, incomplete inputs, cancellation, access revocation, unsafe-output blocking, buffered output, final transcript requirements, mismatched output items, and rejection of synthetic policy versions. Cancellation before a provider response ID arrives is also covered.
