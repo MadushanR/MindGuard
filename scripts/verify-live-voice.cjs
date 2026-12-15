@@ -14,6 +14,8 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
 (async () => {
   const base = process.env.MINDGUARD_URL || (localDemo ? "http://localhost:8082" : "http://localhost:8081");
   const safety = process.env.VOICE_TEST_SCENARIO === "safety";
+  // barge: one utterance repeated with a 2 s pause (artifacts/voice-e2e-barge.wav), so new speech starts while Zen replies.
+  const barge = process.env.VOICE_TEST_SCENARIO === "barge";
   const account = localDemo
     ? { email: "demo@mindguard.invalid", password: "MindGuardDemo!2026" }
     : JSON.parse(fs.readFileSync("artifacts/voice-test-account.local.json", "utf8"));
@@ -21,14 +23,14 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${path.resolve(safety ? "artifacts/voice-e2e-safety.wav" : "artifacts/voice-e2e-input.wav")}`, "--autoplay-policy=no-user-gesture-required"],
+    args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${path.resolve(safety ? "artifacts/voice-e2e-safety.wav" : barge ? "artifacts/voice-e2e-barge.wav" : "artifacts/voice-e2e-input.wav")}`, "--autoplay-policy=no-user-gesture-required"],
   });
   activeBrowser = browser;
   const checks = [];
   const failures = [];
   setupStage = "create_recording_context";
   const context = await browser.newContext({ permissions: ["microphone"], viewport: { width: 430, height: 932 }, reducedMotion: "reduce",
-    ...(safety ? {} : { recordVideo: { dir: "artifacts/voice-video", size: { width: 430, height: 932 } } }),
+    ...(safety || barge ? {} : { recordVideo: { dir: "artifacts/voice-video", size: { width: 430, height: 932 } } }),
   });
   activeContext = context;
   const page = await context.newPage();
@@ -37,6 +39,24 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
   const events = [];
   const network = [];
   const sessionVoices = [];
+  // PMP-115: speaking over Zen. The synthetic input keeps talking, so new speech can arrive while Zen replies.
+  const bargeSignals = [];
+  const speakingSamples = [];
+  let pressedInterrupt = false;
+  let sampling = null;
+  const sampleSpeaking = () => {
+    sampling = setInterval(async () => {
+      const speaking = await page.getByText("Zen is speaking", { exact: true }).isVisible().catch(() => false);
+      speakingSamples.push({ time: Date.now(), speaking });
+    }, 100);
+  };
+  /** A speech signal that arrived while Zen was speaking, after which speaking ended within 2 s, with no button press. */
+  const spokenInterruption = () => bargeSignals.find((signal) => {
+    if (pressedInterrupt && signal.time >= pressedInterrupt) return false;
+    const before = speakingSamples.filter((sample) => sample.time <= signal.time).at(-1);
+    const after = speakingSamples.find((sample) => sample.time >= signal.time + 300 && sample.time <= signal.time + 2000 && !sample.speaking);
+    return before?.speaking && after;
+  });
   const outcomes = (outcome) => events.filter((event) => event.type === "turn.outcome" && event.outcome === outcome).length;
   page.on("pageerror", () => failures.push("BROWSER_RUNTIME_ERROR"));
   page.on("requestfailed", (request) => {
@@ -56,12 +76,14 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
       try {
         const event = JSON.parse(payload.toString());
         if (event.type === "audio") audioFrames++;
+        if (event.type === "interrupt") bargeSignals.push({ source: "client", time: Date.now() });
         if (event.type === "playback.completed") completedReplies++;
       } catch {}
     });
     socket.on("framereceived", ({ payload }) => {
       try {
         const event = JSON.parse(payload.toString());
+        if (event.type === "turn.started") bargeSignals.push({ source: "relay", time: Date.now() });
         events.push({ type: event.type, code: event.code, outcome: event.event?.outcome, reason: event.event?.reasonCode, time: Date.now() });
       } catch {}
     });
@@ -93,6 +115,7 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
     await button("Check voice permission").click({ timeout: 10000 }).catch(() => {}); // shown until consent is known
     // PMP-258: the chosen voice is stored on the account and fixed for the session.
     await chooseVoice("Cedar");
+    if (!safety) sampleSpeaking();
     await button("Start voice conversation").click();
     if (await button("Allow voice processing").isVisible()) {
       await button("Allow voice processing").click();
@@ -122,6 +145,20 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
       console.log(JSON.stringify({ passed: true, checks }));
       return;
     }
+    if (barge) {
+      await waitUntil(() => !!spokenInterruption(), 120000);
+      const signal = spokenInterruption();
+      checks.push(`speaking_over_zen_stops_playback_without_button (${signal.source} signal)`);
+      await page.getByText("I'm listening", { exact: true }).or(page.getByText("Thinking about your words", { exact: true })).first().waitFor({ timeout: 10000 });
+      checks.push("new_speech_becomes_a_fresh_turn");
+      await button("Stop").click();
+      await button("Sign out").click();
+      assert.deepEqual(failures, []);
+      const report = { passed: true, checks, browserErrors: failures.length, approvedReplies: outcomes("REPLY"), source: "synthetic microphone, repeated utterance; real OpenAI" };
+      fs.writeFileSync("artifacts/voice-barge-verification.json", JSON.stringify(report, null, 2));
+      console.log(JSON.stringify(report));
+      return;
+    }
     await waitUntil(() => outcomes("REPLY") >= 1);
     await page.getByText("Zen is speaking", { exact: true }).waitFor({ timeout: 10000 });
     await page.screenshot({ path: "artifacts/live-voice-speaking.png" });
@@ -131,6 +168,7 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
     checks.push("approved_playback_completes_and_listening_resumes");
     await waitUntil(() => outcomes("REPLY") >= 2);
     checks.push("continuous_second_turn_without_record_controls");
+    pressedInterrupt = Date.now();
     await button("Interrupt Zen").click();
     await page.getByText("I'm listening", { exact: true }).waitFor();
     checks.push("explicit_interruption_returns_to_listening");
@@ -179,13 +217,14 @@ const localDemo = process.env.MINDGUARD_LOCAL_DEMO === "1";
     fs.writeFileSync("artifacts/live-voice-verification.json", JSON.stringify({ checks, browserErrors: failures.length, audioFrames, approvedReplies: outcomes("REPLY"), sessionVoices, account: localDemo ? "local demo" : "cognito test account", source: "synthetic microphone; real OpenAI", passed: true }, null, 2));
     console.log(JSON.stringify({ passed: true, checks }));
   } catch (error) {
+    clearInterval(sampling);
     if (process.env.FAILURE_SCREENSHOT) await page.screenshot({ path: process.env.FAILURE_SCREENSHOT, fullPage: true }).catch(() => {});
     // Operational event codes are safe; no event payloads or page text are dumped.
     fs.writeFileSync(safety ? "artifacts/voice-safety-verification.json" : "artifacts/live-voice-verification.json", JSON.stringify({ passed: false, checks, browserErrors: failures.length, events: events.slice(-12) }, null, 2));
     console.error(error instanceof Error ? error.message.split("\n")[0] : "LIVE_VOICE_TEST_FAILED");
     console.error(JSON.stringify({ checks, events: events.slice(-12), network }));
     process.exitCode = 1;
-  } finally { await context.close(); await browser.close(); }
+  } finally { clearInterval(sampling); await context.close(); await browser.close(); }
 })().catch((error) => {
   console.error(JSON.stringify({ code: "LIVE_VOICE_SETUP_FAILED", stage: setupStage,
     message: setupStage === "load_account" ? "Check the local test-account file." : String(error?.message ?? "").split("\n")[0] }));
