@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { LiveAccountForm } from "../live/LiveAccountForm";
 import { useLiveVoice } from "../live/LiveVoiceProvider";
 import { voiceErrorCopy } from "../live/copy";
+import { ZenVoicePicker } from "../live/ZenVoicePicker";
 import { Page } from "../../../shared/Page";
 import { Button, Copy, Dialog, Notice, ZenOrb } from "../../../shared/ui";
 import { route } from "../../../shared/navigation";
@@ -43,6 +44,7 @@ export function VoiceScreen() {
         <LiveAccountForm conversation="voice" />
       ) : (
         <>
+          {!active ? <ZenVoicePicker requestChat={voice.requestChat} disabled={working} /> : null}
           {voice.consent === null ? <Button label="Check voice permission" onPress={() => void perform(voice.refreshConsent)} disabled={working} /> : null}
           {!active ? (
             <Button label={state === "error" ? "Try voice again" : "Start voice conversation"} icon="mic" kind="primary" disabled={working || voice.consent === null} onPress={() => { if (voice.consent) void voice.start(); else setConsenting(true); }} />

@@ -7,6 +7,7 @@ import { Button, Card, Copy, Dialog, Field, Notice, ZenOrb, isSendKey } from "..
 import { route } from "../../../shared/navigation";
 import { styles } from "../../../shared/theme";
 import { ZenReply } from "../ZenReply";
+import { ReviewedResources } from "../../wellness/ReviewedResources";
 import { LiveAccountForm } from "./LiveAccountForm";
 import { RelayError, useLiveVoice } from "./LiveVoiceProvider";
 import { parseTextSafetyEvent } from "@mindguard/contracts";
@@ -223,10 +224,12 @@ export function ChatConversation({ requestChat, signOut }: Pick<ReturnType<typeo
         </View>
       ))}
       {resources ? (
-        <>
-          <Notice>Zen paused this conversation. You can find support options in Resources.</Notice>
+        // PMP-101: the fixed-resource response is the reviewed list itself, never generated text.
+        <View style={styles.stack} accessibilityLiveRegion="polite">
+          <Notice>Zen paused this conversation. Support options are below.</Notice>
+          <ReviewedResources compact />
           <Button label="Open Resources" icon="book" onPress={() => router.push(route(11))} />
-        </>
+        </View>
       ) : null}
       {error ? <Notice error>{textErrors[error] ?? "Zen couldn't complete the reply. Try again."}</Notice> : null}
       {busy ? <View accessibilityLiveRegion="polite"><Copy>Zen is thinking.</Copy></View> : null}

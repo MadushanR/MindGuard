@@ -16,6 +16,16 @@ import {
   textDecisionEvent,
   textProviderFailureEvent,
   textReplyEvent,
+  voiceDecisionEvent,
+  voiceProviderFailureEvent,
+  voiceReplyEvent,
+  voiceTranscriptFailureEvent,
+  type VoiceTurnRef,
+  type VoiceTurnSafetyEvent,
+  DEFAULT_ZEN_VOICE,
+  ZEN_VOICES,
+  isZenVoice,
+  type ZenVoice,
 } from "@mindguard/voice-core";
 import { CognitoVoiceAccess, processingDisclosure, type Principal } from "./access.js";
 import { LocalDemo } from "./local-demo.js";
@@ -37,6 +47,8 @@ const required = [
   "ALLOWED_ORIGINS",
 ];
 const missing = required.filter((k) => !process.env[k]);
+/** PMP-258: the existing default voice, used when an account has not chosen one. */
+const defaultVoice: ZenVoice = isZenVoice(process.env.OPENAI_VOICE) ? process.env.OPENAI_VOICE : DEFAULT_ZEN_VOICE;
 /** A fake Realtime endpoint for automated tests. Ignored unless local demo mode is on and it is a loopback URL. */
 const realtimeBaseUrl = (() => {
   const value = process.env.OPENAI_REALTIME_URL;
@@ -101,7 +113,7 @@ if (demo) {
 const api = express.Router();
 type AuthRequest = Request & { principal?: Principal };
 const auth = (req: AuthRequest, res: Response, next: NextFunction) => {
-  if (!access || (missing.length && !["/consent", "/chat/consent"].includes(req.path)))
+  if (!access || (missing.length && !["/consent", "/chat/consent", "/preferences"].includes(req.path)))
     return res.status(503).json({ code: "SERVICE_NOT_CONFIGURED" });
   const token = req.headers.authorization?.match(/^Bearer ([^\s]+)$/)?.[1];
   if (!token) return res.status(401).json({ code: "AUTH_REQUIRED" });
@@ -124,6 +136,8 @@ const sessions = new Map<
     kind?: "text" | "chat";
     busy?: boolean;
     chatTurns?: number;
+    /** The Zen voice fixed when the session was created. */
+    voice?: ZenVoice;
   }
 >();
 api.get("/health", (_req, res) => res.json({ status: "ok" }));
@@ -162,6 +176,20 @@ for (const purpose of ["voice", "chat"] as const) {
     } catch (error) { next(error); }
   });
 }
+// PMP-258: the account's Zen voice. Available before voice consent so a user can choose before starting.
+api.get("/preferences", async (req: AuthRequest, res, next) => {
+  try {
+    res.json({ voice: await access!.voicePreference(req.principal!.owner), defaultVoice, voices: ZEN_VOICES.map((v) => v.id) });
+  } catch (error) { next(error); }
+});
+api.put("/preferences", async (req: AuthRequest, res, next) => {
+  try {
+    const voice = req.body?.voice;
+    if (voice !== null && !isZenVoice(voice)) return res.status(400).json({ code: "INVALID_VOICE" });
+    await access!.setVoicePreference(req.principal!.owner, voice);
+    res.json({ voice, defaultVoice });
+  } catch (error) { next(error); }
+});
 api.post("/sessions", async (req: AuthRequest, res, next) => {
   try {
     if (missing.length || !policy) return res.status(503).json({ code: "SERVICE_NOT_CONFIGURED" });
@@ -185,8 +213,9 @@ api.post("/sessions", async (req: AuthRequest, res, next) => {
         p.expiresAt,
       );
     const session = new ConversationSession(id, p.owner, expiresAt);
-    sessions.set(id, { session, principal: p, bound: false, context: [] });
-    res.status(201).json({ sessionId: id, expiresAt });
+    const voice = (await access!.voicePreference(p.owner)) ?? defaultVoice;
+    sessions.set(id, { session, principal: p, bound: false, context: [], voice });
+    res.status(201).json({ sessionId: id, expiresAt, voice });
   } catch (e) {
     next(e);
   }
@@ -235,7 +264,7 @@ api.post("/sessions/:id/handoff", async (req: AuthRequest, res, next) => {
     source.shutdown?.();
     source.session.stop();
     sessions.delete(source.session.id);
-    sessions.set(id, { session, principal: p, bound: true, context, kind: "text" });
+    sessions.set(id, { session, principal: p, bound: true, context, kind: "text", voice: source.voice });
     res.json({ sessionId: id, expiresAt: session.expiresAt, messages: context });
   } catch (error) { next(error); }
 });
@@ -283,7 +312,7 @@ api.post("/sessions/:id/text", async (req: AuthRequest, res, next) => {
     turn = { sessionId: target.session.id, turnId, policyVersion: policy!.version };
     provider = new OpenAIConversationAdapter({
       key: process.env.OPENAI_API_KEY!, model: process.env.OPENAI_REALTIME_MODEL!,
-      transcriptionModel: process.env.OPENAI_TRANSCRIPTION_MODEL!, voice: process.env.OPENAI_VOICE ?? "marin",
+      transcriptionModel: process.env.OPENAI_TRANSCRIPTION_MODEL!, voice: target.voice ?? defaultVoice,
       timeoutMs: 30000, maxAudioBytes: 1440000, baseUrl: realtimeBaseUrl,
     });
     target.shutdown = () => { abort.abort(); target.session.stop(); target.context = []; provider?.close(); sessions.delete(target.session.id); };
@@ -382,6 +411,8 @@ wss.on("connection", (ws, request) => {
     windowAt = Date.now(),
     isMuted = false,
     authenticating = false;
+  /** PMP-193: the one turn that may still receive a turn.outcome event. Cleared when it is superseded. */
+  let activeTurn: VoiceTurnRef | undefined;
   let turnTimer: ReturnType<typeof setTimeout> | undefined,
     pendingDelivery:
       | {
@@ -401,6 +432,7 @@ wss.on("connection", (ws, request) => {
     }
   };
   const cancel = () => {
+    activeTurn = undefined;
     state?.session.cancel();
     abort?.abort();
     provider?.cancelPendingReply();
@@ -421,6 +453,20 @@ wss.on("connection", (ws, request) => {
   const fail = (code: string) => {
     send({ type: "error", code });
     stop();
+  };
+  /** Sends the outcome for the active turn (if it is still current) and closes the session when the outcome says so. */
+  const outcome = (event: VoiceTurnSafetyEvent) => {
+    send({ type: "turn.outcome", event });
+    if (event.sessionClosed) stop();
+  };
+  /** A failure during a turn becomes that turn's outcome; outside a turn it stays a session error. */
+  const turnFailure = (code: string) => {
+    const turn = activeTurn;
+    if (!turn || !state?.session.isCurrent(turn.turnId, turn.generation)) return fail(code);
+    activeTurn = undefined;
+    outcome(code === "TRANSCRIPT_UNAVAILABLE"
+      ? voiceTranscriptFailureEvent(turn, "TRANSCRIPT_UNAVAILABLE")
+      : voiceProviderFailureEvent(turn, code));
   };
   const handshake = setTimeout(() => {
     if (!state) ws.close(1008);
@@ -470,24 +516,31 @@ wss.on("connection", (ws, request) => {
           key: process.env.OPENAI_API_KEY!,
           model: process.env.OPENAI_REALTIME_MODEL!,
           transcriptionModel: process.env.OPENAI_TRANSCRIPTION_MODEL!,
-          voice: process.env.OPENAI_VOICE ?? "marin",
+          voice: s.voice ?? defaultVoice,
           timeoutMs: 30000,
           maxAudioBytes: 1440000,
           baseUrl: realtimeBaseUrl,
         });
-        provider.on("failure", (code: string) => fail(code));
+        provider.on("failure", (code: string) => turnFailure(code));
         provider.on("speech", (itemId: string) => {
           if (!state || isMuted || typeof itemId !== "string") return;
           lastInput = Date.now();
           cancel();
           const generation = state.session.beginTurn(itemId);
+          const turn: VoiceTurnRef = { sessionId: state.session.id, turnId: itemId, generation, policyVersion: policy!.version };
+          activeTurn = turn;
           send({
             type: "turn.started",
             sessionId: state.session.id,
             turnId: itemId,
             generation,
           });
-          turnTimer = setTimeout(() => fail("TRANSCRIPT_TIMEOUT"), 45000);
+          // A missing or late completed transcript is never treated as safe.
+          turnTimer = setTimeout(() => {
+            if (activeTurn !== turn || !state?.session.isCurrent(turn.turnId, turn.generation)) return;
+            activeTurn = undefined;
+            outcome(voiceTranscriptFailureEvent(turn, "TRANSCRIPT_TIMEOUT"));
+          }, Number(process.env.TRANSCRIPT_TIMEOUT_MS ?? 45000));
         });
         provider.on("speechEnd", () =>
           send({ type: "state", state: "processing" }),
@@ -496,8 +549,10 @@ wss.on("connection", (ws, request) => {
           "transcript",
           async ({ itemId, text }: { itemId: string; text: string }) => {
             try {
-              if (!state || isMuted || state.session.currentTurnId !== itemId)
+              // A transcript for any other turn is discarded; the current turn keeps waiting for its own.
+              if (!state || isMuted || state.session.currentTurnId !== itemId || activeTurn?.turnId !== itemId)
                 return;
+              const turn = activeTurn;
               if (turnTimer) clearTimeout(turnTimer);
               // beginTurn is intentionally not called here: only the current speech event creates authority.
               const current = state;
@@ -522,14 +577,10 @@ wss.on("connection", (ws, request) => {
                 context: current.context,
                 signal: abort.signal,
               });
-              if (!current.session.isCurrent(itemId, generation)) return;
+              if (!current.session.isCurrent(itemId, generation) || activeTurn !== turn) return;
               if (!result.candidate) {
-                send({
-                  type: "route",
-                  route: result.decision.route,
-                  reason: result.decision.reasonCode,
-                });
-                stop();
+                activeTurn = undefined;
+                outcome(voiceDecisionEvent(turn, result.decision));
                 return;
               }
               pendingDelivery = {
@@ -538,22 +589,14 @@ wss.on("connection", (ws, request) => {
                 transcript: text,
                 reply: result.candidate.transcript,
               };
-              send({
-                type: "reply.approved",
-                sessionId: current.session.id,
-                turnId: itemId,
-                generation,
-                audio: result.candidate.audio,
-                format: "pcm16",
-                sampleRate: 24000,
-              });
+              outcome(voiceReplyEvent(turn, result.candidate.audio, result.decision.reasonCode));
             } catch (error) {
               if (
                 error instanceof VoiceError &&
                 ["CANCELLED", "STALE_TURN"].includes(error.code)
               )
                 return;
-              fail(error instanceof VoiceError ? error.code : "TURN_FAILED");
+              turnFailure(error instanceof VoiceError ? error.code : "TURN_FAILED");
             }
           },
         );
@@ -590,6 +633,14 @@ wss.on("connection", (ws, request) => {
         send({ type: "state", state: isMuted ? "muted" : "listening" });
         return;
       }
+      if (e.type === "playback.completed" && typeof e.turnId === "string" && !(
+        pendingDelivery &&
+        e.turnId === pendingDelivery.turnId &&
+        state.session.isCurrent(e.turnId, pendingDelivery.generation)
+      ))
+        // A late acknowledgement for a superseded turn (new speech arrived as playback ended) is ignored:
+        // it must not add the unheard reply to context, and it must not end the session.
+        return;
       if (
         e.type === "playback.completed" &&
         pendingDelivery &&
@@ -602,6 +653,7 @@ wss.on("connection", (ws, request) => {
         );
         state.context = state.context.slice(-6);
         pendingDelivery = undefined;
+        activeTurn = undefined;
         send({ type: "state", state: "listening" });
         return;
       }

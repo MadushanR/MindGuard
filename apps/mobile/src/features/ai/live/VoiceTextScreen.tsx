@@ -5,6 +5,7 @@ import { Page } from "../../../shared/Page";
 import { Button, Card, Copy, Field, Notice, isSendKey } from "../../../shared/ui";
 import { route } from "../../../shared/navigation";
 import { ZenReply } from "../ZenReply";
+import { ReviewedResources } from "../../wellness/ReviewedResources";
 import { useLiveVoice } from "./LiveVoiceProvider";
 import { voiceErrorCopy } from "./copy";
 
@@ -33,7 +34,8 @@ export function VoiceTextScreen() {
       {voice.busy ? <View accessibilityLiveRegion="polite"><Copy>Zen is thinking…</Copy></View> : null}
       {voice.update.resourceRoute ? (
         <>
-          <Notice>Voice has paused. You can open Resources.</Notice>
+          <Notice>Zen paused this conversation. Support options are below.</Notice>
+          <ReviewedResources compact />
           <Button label="Open Resources" icon="book" onPress={() => router.push(route(11))} />
         </>
       ) : voice.error ? <Notice error>{voiceErrorCopy(voice.error)}</Notice> : null}

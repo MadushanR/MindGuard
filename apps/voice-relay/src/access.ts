@@ -6,7 +6,7 @@ import {
   PutCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import { VoiceError } from "@mindguard/voice-core";
+import { VoiceError, isZenVoice, type ZenVoice } from "@mindguard/voice-core";
 
 export interface Principal {
   owner: string;
@@ -105,6 +105,16 @@ export class CognitoVoiceAccess {
         },
       }),
     );
+  }
+  /** PMP-258: the account's chosen Zen voice, or null when none is chosen (or a stored value is no longer offered). */
+  async voicePreference(owner: string): Promise<ZenVoice | null> {
+    const result = await this.db.send(new GetCommand({ TableName: this.table,
+      Key: { pk: `USER#${owner}`, sk: "VOICE_PREFERENCE" }, ConsistentRead: true }));
+    return isZenVoice(result.Item?.voice) ? result.Item.voice : null;
+  }
+  async setVoicePreference(owner: string, voice: ZenVoice | null) {
+    await this.db.send(new PutCommand({ TableName: this.table,
+      Item: { pk: `USER#${owner}`, sk: "VOICE_PREFERENCE", voice, updatedAt: new Date().toISOString() } }));
   }
   async check(owner: string, expiresAt: number, purpose: ProcessingPurpose = "voice") {
     if (Date.now() >= expiresAt) throw new VoiceError("AUTH_EXPIRED");

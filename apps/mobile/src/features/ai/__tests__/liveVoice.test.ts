@@ -4,6 +4,11 @@ import {
   type VoiceAudioPort,
   type VoiceUpdate,
 } from "../live/VoiceSessionController";
+import { voiceDecisionEvent, voiceReplyEvent, voiceTranscriptFailureEvent } from "@mindguard/contracts";
+
+const turnRef = (turnId: string, generation: number) => ({ sessionId: "session-1", turnId, generation, policyVersion: "TEST-ONLY" });
+/** PMP-193 wire format for an approved reply. */
+const approved = (turnId: string, generation: number) => ({ type: "turn.outcome", event: voiceReplyEvent(turnRef(turnId, generation), "AAA=") });
 
 function setup(permission = true) {
   const sent: Record<string, unknown>[] = [];
@@ -82,25 +87,9 @@ test("wrong-turn output is discarded and a matching checked reply is played", as
     turnId: "turn-2",
     generation: 2,
   });
-  await h.event({
-    type: "reply.approved",
-    sessionId: "session-1",
-    turnId: "turn-1",
-    generation: 1,
-    audio: "AAA=",
-    format: "pcm16",
-    sampleRate: 24000,
-  });
+  await h.event(approved("turn-1", 1));
   expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
-  await h.event({
-    type: "reply.approved",
-    sessionId: "session-1",
-    turnId: "turn-2",
-    generation: 2,
-    audio: "AAA=",
-    format: "pcm16",
-    sampleRate: 24000,
-  });
+  await h.event(approved("turn-2", 2));
   expect(h.audio.playApprovedReply).toHaveBeenCalledTimes(1);
   h.client.stop();
 });
@@ -110,15 +99,7 @@ test("stop suppresses late events and immediately stops capture and playback", a
   const oldHandler = h.socket.onmessage;
   h.client.stop();
   oldHandler?.({
-    data: JSON.stringify({
-      type: "reply.approved",
-      sessionId: "session-1",
-      turnId: "turn",
-      generation: 1,
-      audio: "AAA=",
-      format: "pcm16",
-      sampleRate: 24000,
-    }),
+    data: JSON.stringify(approved("turn", 1)),
   });
   await h.tick();
   expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
@@ -170,15 +151,7 @@ test("interrupted playback is never acknowledged as a fully heard reply", async 
     turnId: "turn-1",
     generation: 1,
   });
-  await h.event({
-    type: "reply.approved",
-    sessionId: "session-1",
-    turnId: "turn-1",
-    generation: 1,
-    audio: "AAA=",
-    format: "pcm16",
-    sampleRate: 24000,
-  });
+  await h.event(approved("turn-1", 1));
   h.client.interrupt();
   finishPlayback();
   await h.tick();
@@ -192,11 +165,11 @@ test("duplicate approval and older turn-start events cannot replay a heard reply
   const h = setup();
   await h.start();
   await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 3 });
-  const reply = { type: "reply.approved", sessionId: "session-1", turnId: "t", generation: 3, audio: "AAA=", format: "pcm16", sampleRate: 24000 };
+  const reply = approved("t", 3);
   await h.event(reply);
   await h.event(reply);
   await h.event({ type: "turn.started", sessionId: "session-1", turnId: "old", generation: 2 });
-  await h.event({ ...reply, turnId: "old", generation: 2 });
+  await h.event(approved("old", 2));
   expect(h.audio.playApprovedReply).toHaveBeenCalledTimes(1);
   h.client.stop();
 });
@@ -207,7 +180,7 @@ test("a rejected obsolete playback cannot fail the stopped session", async () =>
   let rejectPlayback: (error: Error) => void = () => {};
   h.audio.playApprovedReply = jest.fn(() => new Promise<void>((_resolve, reject) => { rejectPlayback = reject; }));
   await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
-  await h.event({ type: "reply.approved", sessionId: "session-1", turnId: "t", generation: 1, audio: "AAA=", format: "pcm16", sampleRate: 24000 });
+  await h.event(approved("t", 1));
   h.client.stop();
   rejectPlayback(new Error("late playback failure"));
   await h.tick();
@@ -239,4 +212,84 @@ test("stopping cancels an automatically scheduled recovery", async () => {
     expect(h.audio.startCapture).toHaveBeenCalledTimes(1);
     expect(h.updates.at(-1)?.state).toBe("stopped");
   } finally { jest.useRealTimers(); }
+});
+
+// PMP-193: versioned voice turn outcomes.
+test("a fixed-resource outcome stops voice even after a local interrupt, without reconnecting", async () => {
+  const h = setup();
+  await h.start();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  h.client.interrupt();
+  await h.event({ type: "turn.outcome", event: voiceDecisionEvent(turnRef("t", 1), { route: "FIXED_RESOURCES", reasonCode: "REVIEWED_RULE_MATCH", policyVersion: "TEST-ONLY" }) });
+  expect(h.updates.at(-1)).toMatchObject({ state: "error", error: "RESPONSE_NOT_PERMITTED", resourceRoute: true });
+  h.socket.onclose?.();
+  await h.tick();
+  expect(h.updates.at(-1)?.state).not.toBe("reconnecting");
+  expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
+});
+
+test("a missing transcript ends voice with its reason and plays nothing", async () => {
+  const h = setup();
+  await h.start();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event({ type: "turn.outcome", event: voiceTranscriptFailureEvent(turnRef("t", 1), "TRANSCRIPT_TIMEOUT") });
+  expect(h.updates.at(-1)).toMatchObject({ state: "error", error: "TRANSCRIPT_TIMEOUT" });
+  expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
+});
+
+test("malformed outcomes are rejected and outcomes for another session are ignored", async () => {
+  const h = setup();
+  await h.start();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event({ type: "turn.outcome", event: { ...voiceReplyEvent({ ...turnRef("t", 1), sessionId: "other" }, "AAA=") } });
+  expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
+  expect(h.updates.at(-1)?.state).toBe("listening");
+  await h.event({ type: "turn.outcome", event: { ...voiceReplyEvent(turnRef("t", 1), "AAA="), sessionClosed: true } });
+  expect(h.updates.at(-1)).toMatchObject({ state: "error", error: "INVALID_SERVER_EVENT" });
+  expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
+});
+
+// PMP-164 client scenarios: visible state and microphone status (IDs in docs/VOICE-SAFETY-SCENARIOS.md).
+test("VS-10 client: mute shows muted with the microphone off and drops a reply for the muted turn", async () => {
+  const h = setup();
+  await h.start();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.client.setMuted(true);
+  expect(h.updates.at(-1)).toMatchObject({ state: "muted", microphoneActive: false });
+  expect(h.audio.stopCapture).toHaveBeenCalled();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "while-muted", generation: 2 });
+  await h.event(approved("t", 1));
+  expect(h.audio.playApprovedReply).not.toHaveBeenCalled();
+  expect(h.updates.at(-1)?.state).toBe("muted");
+});
+
+test("VS-08 client: speaking over Zen stops playback, returns to listening and keeps the connection", async () => {
+  const h = setup();
+  await h.start();
+  h.audio.playApprovedReply = jest.fn(() => new Promise<void>(() => {}));
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event(approved("t", 1));
+  expect(h.updates.at(-1)?.state).toBe("speaking");
+  h.client.interrupt();
+  expect(h.audio.stopPlayback).toHaveBeenCalled();
+  expect(h.updates.at(-1)).toMatchObject({ state: "listening" });
+  expect(h.sent.at(-1)).toMatchObject({ type: "interrupt", turnId: "t", generation: 1 });
+  expect(h.socket.close).not.toHaveBeenCalled();
+});
+
+test("VS-09 client: transport loss shows reconnecting, separate from an interruption", async () => {
+  const h = setup();
+  await h.start();
+  h.socket.onclose?.();
+  await h.tick();
+  expect(h.updates.at(-1)).toMatchObject({ state: "reconnecting", microphoneActive: false, error: "CONNECTION_CLOSED" });
+  h.client.stop();
+});
+
+test("VS-01 client: a transcript timeout outcome ends voice with the microphone off", async () => {
+  const h = setup();
+  await h.start();
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event({ type: "turn.outcome", event: voiceTranscriptFailureEvent(turnRef("t", 1), "TRANSCRIPT_TIMEOUT") });
+  expect(h.updates.at(-1)).toMatchObject({ state: "error", microphoneActive: false, error: "TRANSCRIPT_TIMEOUT" });
 });

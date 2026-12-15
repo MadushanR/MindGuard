@@ -44,11 +44,13 @@ function recording() {
   ui.adb("reverse", "tcp:3001", "tcp:3001");
   ui.adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "mindguard:///voice", "com.mindguard.capstone");
   stage = "sign_in";
-  if (visible("Sign out of voice")) await tap("Sign out of voice");
-  await input("Voice account email", account.email);
-  await input("Voice account password", account.password);
-  await tap("Sign in to voice");
-  await wait("Sign out of voice");
+  if (visible("Sign out")) await tap("Sign out");
+  await input("Email address", account.email);
+  await input("Password", account.password);
+  await tap("Sign in");
+  await wait("Sign out");
+  await sleep(1500);
+  if (visible("Check voice permission")) await tap("Check voice permission");
   checks.push("native_real_cognito_sign_in");
   console.log("Native real-service sign-in passed.");
   stage = "consent_and_permission";
@@ -93,8 +95,8 @@ function recording() {
   console.log("Native background cleanup passed.");
   stage = "logout";
   await tap("Revoke voice permission");
-  await tap("Sign out of voice");
-  await find("Sign in to voice");
+  await tap("Sign out");
+  await find("Sign in");
   assert.equal(recording(), false);
   checks.push("native_revocation_and_logout_cleanup");
   fs.writeFileSync("artifacts/native-voice-verification.json", JSON.stringify({ passed: true, checks,

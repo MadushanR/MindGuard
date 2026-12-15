@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { VoiceError } from "@mindguard/voice-core";
+import { VoiceError, isZenVoice, type ZenVoice } from "@mindguard/voice-core";
 import { processingDisclosure, type Principal } from "./access.js";
 import { emptyAccount, SecurityError, type AccountDocument, type SecurityStore } from "./security.js";
 
@@ -9,6 +9,7 @@ type DemoData = {
   account: AccountDocument;
   consent: Partial<Record<Purpose, string>>;
   usage: Partial<Record<Purpose, { day: string; count: number }>>;
+  voice?: ZenVoice | null;
 };
 
 const owner = "local-demo";
@@ -68,6 +69,15 @@ export class LocalDemo implements SecurityStore {
     if (allowed) consent[purpose] = processingDisclosure[purpose];
     else delete consent[purpose];
     this.save({ ...this.data, consent });
+  }
+
+  async voicePreference(id: string): Promise<ZenVoice | null> {
+    return id === owner && isZenVoice(this.data.voice) ? this.data.voice : null;
+  }
+
+  async setVoicePreference(id: string, voice: ZenVoice | null) {
+    if (id !== owner) throw new VoiceError("AUTH_REQUIRED");
+    this.save({ ...this.data, voice });
   }
 
   async check(id: string, expiresAt: number, purpose: Purpose = "voice") {

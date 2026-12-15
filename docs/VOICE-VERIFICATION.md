@@ -29,6 +29,57 @@ Verified behaviors:
 
 These are browser tests with synthetic input, not human listening, acoustic echo-cancellation, or physical microphone measurements. The silent walkthrough recording shows UI transitions; it has no audio track. Real-service and storage assertions come from the test report and implementation checks, not from the video alone.
 
+## December 14, 2026 re-verification (PMP-10)
+
+`scripts/verify-live-voice.cjs` was updated to the current account screen and the `turn.outcome` event
+(PMP-193), and gained a LocalDemo mode (`MINDGUARD_LOCAL_DEMO=1`) that uses the built-in demo account instead of the
+Cognito test account. Transcription and replies are real OpenAI processing; only the microphone input is synthetic.
+
+Run: `scripts/voice-local.ps1 -Action Up -LocalDemo`, then `MINDGUARD_LOCAL_DEMO=1 node scripts/verify-live-voice.cjs`,
+and again with `VOICE_TEST_SCENARIO=safety`. Both passed, with zero browser runtime errors.
+
+Main journey (`artifacts/live-voice-verification.json`, 3 approved replies):
+
+- Sign-in, voice consent, and a session started deliberately with the button.
+- Real transcription produced a checked `REPLY`; playback completed and the app returned to listening.
+- A second turn followed without any record or finish control.
+- Interrupt returned to listening; mute stopped audio frames and unmute captured afresh.
+- Switch to text continued with a checked reply, and the transcript was not in saved storage.
+- Voice choice (PMP-258): sessions started with Cedar and then Coral reported those voices, and both returned real replies.
+- Revoking consent and signing out stopped voice.
+
+Safety journey (`artifacts/voice-safety-verification.json`): the completed transcript of the synthetic safety
+utterance matched the reviewed rule (`FIXED_RESOURCES`, `REVIEWED_RULE_MATCH`). No `REPLY` or reply audio arrived,
+capture stopped and Resources opened.
+
+Not covered by this run: human listening, acoustic echo, physical microphones, native devices and the Cognito/DynamoDB
+path (LocalDemo replaces them). The voice difference between Cedar and Coral was confirmed by the session's
+configured voice, not by listening.
+
+## December 14, 2026 interruption and recovery (PMP-115)
+
+`scripts/verify-voice-exceptions.cjs` was updated the same way (current screens, LocalDemo mode) and extended with
+the text fallback checks. `MINDGUARD_LOCAL_DEMO=1 node scripts/verify-voice-exceptions.cjs` passed with zero browser
+runtime errors (`artifacts/voice-exceptions-verification.json`):
+
+- `stop_immediately_ends_capture_and_transmission`
+- `navigation_ends_voice_capture`
+- `page_reload_drops_voice_identity`
+- `connection_loss_recovers_automatically`: a dropped socket reconnected, with the "Voice reconnected" notice
+- `unavailable_connection_stops_after_two_attempts`: offline, recovery stopped after exactly two attempts with no audio sent
+- `failed_recovery_offers_working_text_fallback`: Switch to text after failed recovery led to a working chat that
+  returned a real reply (the PMP-262 fix)
+- `switch_to_text_during_recovery_stops_voice`: choosing text while reconnecting stopped all audio frames
+
+Speaking interruption is covered by the PMP-10 journey: the synthetic input keeps speaking through playback, and
+the relay's turn handling (PMP-193, PMP-164) cancels superseded output and treats new speech as a fresh turn with its own
+safety check. The relay scenario tests VS-01 to VS-16 cover stale output, late transcripts and cancellation
+deterministically.
+
+Limit found: the text screen's code loads on demand on web. If the device is still offline when the user switches to
+text, that code cannot download until the connection returns. The run switches to text after the connection is back
+but while voice is still reconnecting.
+
 ## Safety evidence and limitations
 
 Unit tests verify transcript/session correlation, incomplete inputs, cancellation, access revocation, unsafe-output blocking, buffered output, final transcript requirements, mismatched output items, and rejection of synthetic policy versions. Cancellation before a provider response ID arrives is also covered.
