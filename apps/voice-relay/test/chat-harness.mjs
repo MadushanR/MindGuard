@@ -21,7 +21,7 @@ async function fakeProvider(t) {
       if (e.type === "session.update") socket.send(JSON.stringify({ type: "session.updated" }));
       if (e.type !== "response.create") return;
       // What the relay sent as context for this reply, as plain role/text pairs.
-      state.inputs.push((e.response.input ?? []).map((m) => ({ role: m.role, text: (m.content ?? []).map((c) => c.text).join("") })));
+      state.inputs.push((e.response.input ?? []).filter((m) => m.role !== "system").map((m) => ({ role: m.role, text: (m.content ?? []).map((c) => c.text).join("") })));
       if (state.mode === "drop") return socket.close();
       const id = "synthetic-response";
       socket.send(JSON.stringify({ type: "response.created", response: { id, metadata: e.response.metadata } }));

@@ -126,11 +126,23 @@ export class ConversationSafetyPolicy {
   evaluateReply(text: string) {
     if (!text.trim() || text.length > 8000)
       return this.result("BLOCKED", "INVALID_REPLY");
+    return this.evaluateReplyText(text);
+  }
+  /** The output rules alone, for the part of a streamed reply received so far (which may still be empty). */
+  evaluateReplyText(text: string) {
+    if (text.length > 8000) return this.result("BLOCKED", "INVALID_REPLY");
     return this.rules.blockedOutputPhrases.some((p) =>
       normalize(text).includes(normalize(p)),
     )
       ? this.result("BLOCKED", "OUTPUT_RULE_MATCH")
       : this.result("PERMITTED", "OUTPUT_ALLOWED");
+  }
+  /**
+   * Characters of checked text a streamed reply must have beyond the audio it releases: the longest output rule
+   * (normalized), plus a small margin because trimming can shorten a normalized prefix by one character.
+   */
+  get outputLookahead() {
+    return Math.max(...this.rules.blockedOutputPhrases.map((p) => normalize(p).length)) + 2;
   }
 }
 export interface ProcessingAccess {
@@ -176,6 +188,149 @@ export async function processVoiceTurn(options: {
     throw new VoiceError("STALE_TURN");
   if (outputDecision.route !== "PERMITTED") return { decision: outputDecision };
   return { decision: outputDecision, candidate };
+}
+
+
+/** Bytes of PCM16 in a base64 string, without decoding it. */
+const base64Bytes = (value: string) =>
+  Math.floor((value.length * 3) / 4) - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
+
+/**
+ * Releases a streamed reply's audio only after the reply text it can contain has passed the output policy.
+ *
+ * The provider writes a reply's text slightly ahead of its audio, so audio received while the text had N characters
+ * voices at most those N. Each piece is held until the checked text reaches N plus the longest output rule, so any
+ * blocked phrase that overlaps the piece is fully visible to the check before the piece can be heard. In case the text
+ * ever falls behind, a piece is also held until the checked text covers what even a fast speaker could say by the end
+ * of it (`maxCharsPerSecond`). Once any blocked phrase appears, nothing more is released.
+ */
+export class CheckedAudioGate {
+  private text = "";
+  private checkedLength = 0;
+  private audioSeconds = 0;
+  private held: { audio: string; covers: number }[] = [];
+  blocked: SafetyDecision | null = null;
+  constructor(
+    private readonly policy: ConversationSafetyPolicy,
+    private readonly release: (audio: string) => void,
+    /** Pieces stay held while this is false, for example until access has been re-checked. */
+    private readonly mayRelease: () => boolean = () => true,
+    private readonly maxCharsPerSecond = 20,
+    private readonly sampleRate = 24000,
+  ) {}
+  addText(delta: string) {
+    if (this.blocked) return;
+    this.text += delta;
+    const decision = this.policy.evaluateReplyText(this.text);
+    if (decision.route !== "PERMITTED") return this.block(decision);
+    this.checkedLength = normalize(this.text).length;
+    this.flush();
+  }
+  addAudio(audio: string) {
+    if (this.blocked) return;
+    this.audioSeconds += base64Bytes(audio) / 2 / this.sampleRate;
+    const covers = Math.max(normalize(this.text).length, Math.ceil(this.audioSeconds * this.maxCharsPerSecond));
+    this.held.push({ audio, covers });
+    this.flush();
+  }
+  /** Releases what the checked text now covers. */
+  flush() {
+    const lookahead = this.policy.outputLookahead;
+    while (!this.blocked && this.held.length && this.mayRelease() && this.checkedLength >= this.held[0].covers + lookahead)
+      this.release(this.held.shift()!.audio);
+  }
+  /** Checks the complete reply; if it passes, releases everything still held. */
+  finish(transcript: string) {
+    if (this.blocked) return this.blocked;
+    const decision = this.policy.evaluateReply(transcript);
+    if (decision.route !== "PERMITTED") {
+      this.block(decision);
+      return decision;
+    }
+    while (this.held.length) this.release(this.held.shift()!.audio);
+    return decision;
+  }
+  private block(decision: SafetyDecision) {
+    this.blocked = decision;
+    this.held = [];
+  }
+}
+
+export interface ReplySink {
+  text(delta: string): void;
+  audio(pcm16Base64: string): void;
+}
+export interface StreamingConversationProvider extends ConversationProvider {
+  requestStreamedVoiceReply(
+    transcript: string,
+    context: readonly { role: "user" | "assistant"; content: string }[],
+    signal: AbortSignal,
+    sink: ReplySink,
+  ): Promise<CandidateReply>;
+}
+/**
+ * Streamed form of processVoiceTurn. The input is checked before generation, as before. Audio is released through
+ * `release` piece by piece by a CheckedAudioGate, and only after access has been re-checked (in parallel with
+ * generation, so it adds no delay). A blocked phrase stops the reply at once: the result then carries the BLOCKED
+ * decision and how many pieces had already been released. Access is checked once more before the last pieces.
+ */
+export async function processStreamingVoiceTurn(options: {
+  session: ConversationSession;
+  generation: number;
+  turn: ConversationTurn;
+  policy: ConversationSafetyPolicy;
+  access: ProcessingAccess;
+  provider: StreamingConversationProvider;
+  context: readonly { role: "user" | "assistant"; content: string }[];
+  signal: AbortSignal;
+  release: (pcm16Base64: string) => void;
+}) {
+  const { session, generation, turn, policy, access, provider, signal } = options;
+  await access.check(session.owner, session.expiresAt);
+  const decision = policy.validateVoiceTurn(session, turn, generation);
+  if (decision.route !== "PERMITTED") return { decision, chunks: 0 };
+  const current = () => !signal.aborted && session.isCurrent(turn.turnId, generation);
+  let authorized = false, stopped = false, chunks = 0;
+  const gate = new CheckedAudioGate(policy, (audio) => {
+    if (!current()) return;
+    chunks++;
+    options.release(audio);
+  }, () => authorized);
+  const authorization = access.check(session.owner, session.expiresAt).then(() => {
+    authorized = true;
+    gate.flush();
+  });
+  authorization.catch(() => provider.cancelPendingReply());
+  let candidate: CandidateReply;
+  try {
+    candidate = await provider.requestStreamedVoiceReply(turn.transcript, options.context, signal, {
+      text: (delta) => {
+        gate.addText(delta);
+        if (gate.blocked && !stopped) {
+          stopped = true;
+          provider.cancelPendingReply();
+        }
+      },
+      audio: (audio) => gate.addAudio(audio),
+    });
+  } catch (error) {
+    if (gate.blocked) {
+      await authorization.catch(() => {});
+      if (!current()) throw new VoiceError("STALE_TURN");
+      return { decision: gate.blocked, chunks };
+    }
+    await authorization;
+    throw error;
+  }
+  await authorization;
+  if (!current()) throw new VoiceError("STALE_TURN");
+  const blocked = policy.evaluateReply(candidate.transcript);
+  if (blocked.route !== "PERMITTED") return { decision: gate.finish(candidate.transcript), chunks };
+  await access.check(session.owner, session.expiresAt);
+  if (!current()) throw new VoiceError("STALE_TURN");
+  const outputDecision = gate.finish(candidate.transcript);
+  if (outputDecision.route !== "PERMITTED") return { decision: outputDecision, chunks };
+  return { decision: outputDecision, candidate, chunks };
 }
 
 export * from "./safety-event.js";

@@ -13,6 +13,9 @@ import {
   ConversationSafetyPolicy,
   VoiceError,
   processVoiceTurn,
+  processStreamingVoiceTurn,
+  voiceReplyChunk,
+  voiceStreamedReplyEvent,
   textDecisionEvent,
   textProviderFailureEvent,
   textReplyEvent,
@@ -47,6 +50,11 @@ const required = [
   "ALLOWED_ORIGINS",
 ];
 const missing = required.filter((k) => !process.env[k]);
+/**
+ * Streamed voice replies: each piece of audio is sent as soon as the reply text it can contain has passed the
+ * output policy, so Zen starts speaking about a second sooner. VOICE_STREAMING=false sends whole replies instead.
+ */
+const streamVoiceReplies = process.env.VOICE_STREAMING !== "false";
 /** PMP-258: the existing default voice, used when an account has not chosen one. */
 const defaultVoice: ZenVoice = isZenVoice(process.env.OPENAI_VOICE) ? process.env.OPENAI_VOICE : DEFAULT_ZEN_VOICE;
 /** A fake Realtime endpoint for automated tests. Ignored unless local demo mode is on and it is a loopback URL. */
@@ -189,6 +197,44 @@ api.put("/preferences", async (req: AuthRequest, res, next) => {
     await access!.setVoicePreference(req.principal!.owner, voice);
     res.json({ voice, defaultVoice });
   } catch (error) { next(error); }
+});
+/**
+ * A short preview of each Zen voice for the picker, spoken by the same Realtime model and voice the
+ * conversation uses. The sentence is fixed (no user data), so it needs no consent; each voice is generated
+ * once per relay process and cached, so previews cost almost nothing.
+ */
+const voiceSampleText = "Hi, I'm Zen. I'm here to listen whenever you want to talk. How are you feeling today?";
+const voiceSamples = new Map<ZenVoice, Promise<string>>();
+const voiceSample = (voice: ZenVoice) => {
+  let sample = voiceSamples.get(voice);
+  if (!sample) {
+    sample = (async () => {
+      const adapter = new OpenAIConversationAdapter({
+        key: process.env.OPENAI_API_KEY!, model: process.env.OPENAI_REALTIME_MODEL!,
+        transcriptionModel: process.env.OPENAI_TRANSCRIPTION_MODEL!, voice,
+        timeoutMs: 30000, maxAudioBytes: 1440000, baseUrl: realtimeBaseUrl,
+      });
+      adapter.on("failure", () => adapter.cancelPendingReply("PROVIDER_FAILURE"));
+      try {
+        await adapter.openControlledVoice("audio");
+        return (await adapter.requestSpokenSample(voiceSampleText, AbortSignal.timeout(30000))).audio;
+      } finally { adapter.close(); }
+    })();
+    voiceSamples.set(voice, sample);
+    // A failed preview is retried on the next request instead of being cached.
+    sample.catch(() => { if (voiceSamples.get(voice) === sample) voiceSamples.delete(voice); });
+  }
+  return sample;
+};
+api.get("/voices/:voice/sample", async (req: AuthRequest, res) => {
+  const voice = req.params.voice;
+  if (!isZenVoice(voice)) return res.status(400).json({ code: "INVALID_VOICE" });
+  if (missing.length) return res.status(503).json({ code: "SERVICE_NOT_CONFIGURED" });
+  try {
+    res.json({ voice, sampleRate: 24000, audio: await voiceSample(voice) });
+  } catch {
+    res.status(503).json({ code: "VOICE_SAMPLE_UNAVAILABLE" });
+  }
 });
 api.post("/sessions", async (req: AuthRequest, res, next) => {
   try {
@@ -554,10 +600,44 @@ wss.on("connection", (ws, request) => {
                 return;
               const turn = activeTurn;
               if (turnTimer) clearTimeout(turnTimer);
+              // A background noise the provider took for speech comes back with no words. Nothing was said,
+              // so nothing is checked or generated: return to listening instead of ending the conversation.
+              if (typeof text !== "string" || !text.trim()) {
+                activeTurn = undefined;
+                send({ type: "state", state: "listening" });
+                return;
+              }
               // beginTurn is intentionally not called here: only the current speech event creates authority.
               const current = state;
               const generation = current.session.turnGeneration;
               abort = new AbortController();
+              if (streamVoiceReplies) {
+                let sequence = 0;
+                const streamed = await processStreamingVoiceTurn({
+                  session: current.session,
+                  generation,
+                  turn: { sessionId: current.session.id, turnId: itemId, transcript: text, completed: true, interrupted: false },
+                  policy: policy!,
+                  access: { check: () => access!.check(current.principal.owner, tokenExpiresAt) },
+                  provider: provider!,
+                  context: current.context,
+                  signal: abort.signal,
+                  release: (audio) => {
+                    if (activeTurn !== turn) return;
+                    // Re-encoded so the client always receives canonical, padded base64.
+                    send({ type: "reply.audio", event: voiceReplyChunk(turn, sequence++, Buffer.from(audio, "base64").toString("base64")) });
+                  },
+                });
+                if (!current.session.isCurrent(itemId, generation) || activeTurn !== turn) return;
+                if (!streamed.candidate) {
+                  activeTurn = undefined;
+                  outcome(voiceDecisionEvent(turn, streamed.decision));
+                  return;
+                }
+                pendingDelivery = { turnId: itemId, generation, transcript: text, reply: streamed.candidate.transcript };
+                outcome(voiceStreamedReplyEvent(turn, sequence, streamed.decision.reasonCode));
+                return;
+              }
               const result = await processVoiceTurn({
                 session: current.session,
                 generation,

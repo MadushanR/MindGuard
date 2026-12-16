@@ -92,17 +92,21 @@ export async function voiceHarness(t, environment = {}) {
     const { sessionId } = await created.json();
     const ws = new WebSocket(base.replace(/^http/, "ws") + "/socket", { headers: { Origin: ORIGIN } });
     const inbox = [];
+    /** Every message received, never consumed. */
+    const all = [];
     const waiters = [];
     let closed = false;
     ws.on("message", (raw) => {
-      inbox.push(JSON.parse(raw.toString()));
+      const message = JSON.parse(raw.toString());
+      inbox.push(message);
+      all.push(message);
       for (const w of waiters.splice(0)) w();
     });
     ws.on("close", () => { closed = true; for (const w of waiters.splice(0)) w(); });
     await once(ws, "open");
     t.after(() => ws.terminate());
     const client = {
-      sessionId, inbox,
+      sessionId, inbox, all,
       get closed() { return closed; },
       send(event) { ws.send(JSON.stringify(event)); },
       /** Waits for (and consumes up to) the first message matching `match`. */

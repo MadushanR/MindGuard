@@ -13,17 +13,24 @@ export function rmsEnvelope(samples: Float32Array, sampleRate: number, windowSec
   return envelope;
 }
 
-/** Tracks the level of the reply that is playing, against the audio clock. */
+/** Tracks the level of the reply that is playing, against the audio clock. A streamed reply adds one segment per piece. */
 export class PlaybackLevel {
-  private envelope: Float32Array | null = null;
-  private startedAt = 0;
+  private segments: { envelope: Float32Array; startedAt: number }[] = [];
   start(samples: Float32Array, sampleRate: number, now: number) {
-    this.envelope = rmsEnvelope(samples, sampleRate);
-    this.startedAt = now;
+    this.segments = [];
+    this.add(samples, sampleRate, now);
   }
-  stop() { this.envelope = null; }
+  add(samples: Float32Array, sampleRate: number, startAt: number) {
+    this.segments.push({ envelope: rmsEnvelope(samples, sampleRate), startedAt: startAt });
+  }
+  stop() { this.segments = []; }
   at(now: number) {
-    const index = Math.floor((now - this.startedAt) / LEVEL_WINDOW_SECONDS);
-    return this.envelope && index >= 0 && index < this.envelope.length ? this.envelope[index] : 0;
+    for (let i = this.segments.length - 1; i >= 0; i--) {
+      const { envelope, startedAt } = this.segments[i];
+      if (now < startedAt) continue;
+      const index = Math.floor((now - startedAt) / LEVEL_WINDOW_SECONDS);
+      return index < envelope.length ? envelope[index] : 0;
+    }
+    return 0;
   }
 }

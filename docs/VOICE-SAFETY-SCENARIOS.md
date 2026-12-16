@@ -31,6 +31,9 @@ Client tests: `apps/mobile/src/features/ai/__tests__/liveVoice.test.ts`.
 | VS-14 | Switch to text while speaking | Text handoff; playback stops | The partly played reply is not in context | Text with heard turns only | VS-14 | text transfer test |
 | VS-15 | Switch to text while muted | Text handoff | None | Text with heard turns only | VS-15 | text transfer test |
 | VS-16 | End during pending output; late transcript or response after end | Stopped; mic off | Late events ignored; no restart or playback | Start a new session deliberately | VS-16 | stop / stop-during-recovery tests |
+| VS-17 | Streamed reply contains a blocked phrase partway through | Speaking, then voice ends with *response not permitted* | Pieces before the phrase play (each was checked); nothing that may contain the phrase is sent; reply cancelled; `BLOCKED` | Rephrase or resources | voice-streaming: blocked phrase mid-reply | blocked-after-pieces test |
+| VS-18 | Speaking over a streamed reply | Speaking, then listening | Remaining pieces are not sent or played; no outcome; not in context | Continue | voice-streaming: interruption mid-reply | streamed interrupt test |
+| VS-19 | Background noise the provider takes for speech, transcribed as no words | Listening | None; the session continues | Continue | contract test: noise transcribed as no words | — |
 | — | Switch to text while reconnecting | Text fallback offered | None | Fresh text chat (PMP-262) | — | liveVoiceFallback.test.tsx |
 
 ## Bug found while writing these

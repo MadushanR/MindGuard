@@ -30,7 +30,7 @@ The web server proxies `/api/security/*` and `/api/voice/*`, including voice Web
 
 ## Local credentials and policy
 
-Keep `apps/voice-relay/.env` ignored; never overwrite an existing key. `npm run setup:env` creates missing local files from the root, frontend and relay templates and preserves existing files. See `ENVIRONMENT-SETUP.md` for their different loaders and which settings require private access. The relay template already contains the selected `gpt-realtime-mini` and `gpt-4o-mini-transcribe` models and public foundation references; supply the OpenAI key locally.
+Keep `apps/voice-relay/.env` ignored; never overwrite an existing key. `npm run setup:env` creates missing local files from the root, frontend and relay templates and preserves existing files. See `ENVIRONMENT-SETUP.md` for their different loaders and which settings require private access. The relay template already contains the selected `gpt-realtime` and `gpt-4o-mini-transcribe` models and public foundation references; supply the OpenAI key locally.
 
 Verified foundation references:
 
