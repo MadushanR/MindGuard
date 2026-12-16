@@ -166,7 +166,12 @@ export interface ApprovedVoiceAudio {
   sampleRate: 24000;
   data: string;
 }
-export type VoiceReplyEvent = VoiceTurnEventBase<"REPLY"> & { audio: ApprovedVoiceAudio };
+/**
+ * A REPLY carries the whole approved reply as `audio`, or, when the relay streamed it, `streamed.chunks`: the number
+ * of VoiceReplyChunk messages that preceded it. Exactly one of the two is present.
+ */
+export type VoiceReplyEvent = VoiceTurnEventBase<"REPLY"> &
+  ({ audio: ApprovedVoiceAudio; streamed?: never } | { streamed: { chunks: number }; audio?: never });
 export type VoiceTurnSafetyEvent =
   | VoiceReplyEvent
   | VoiceTurnEventBase<"FIXED_RESOURCES">
@@ -194,6 +199,10 @@ function voiceEvent<O extends VoiceTurnOutcome>(ref: VoiceTurnRef, outcome: O, r
 
 export function voiceReplyEvent(ref: VoiceTurnRef, audio: string, reasonCode = "OUTPUT_ALLOWED"): VoiceReplyEvent {
   return { ...voiceEvent(ref, "REPLY", reasonCode), audio: { format: "pcm16", sampleRate: 24000, data: audio } };
+}
+/** The closing REPLY of a streamed reply, after `chunks` VoiceReplyChunk messages. */
+export function voiceStreamedReplyEvent(ref: VoiceTurnRef, chunks: number, reasonCode = "OUTPUT_ALLOWED"): VoiceReplyEvent {
+  return { ...voiceEvent(ref, "REPLY", reasonCode), streamed: { chunks } };
 }
 export function voiceDecisionEvent(ref: VoiceTurnRef, decision: TextSafetyDecision): VoiceTurnSafetyEvent {
   if (decision.route === "PERMITTED") throw new Error("A permitted decision needs approved audio; use voiceReplyEvent.");
@@ -228,6 +237,12 @@ export function parseVoiceTurnSafetyEvent(value: unknown): VoiceTurnSafetyEvent 
     contract: VOICE_SAFETY_CONTRACT as typeof VOICE_SAFETY_CONTRACT, source: "voice" as const,
     sessionId: v.sessionId, turnId: v.turnId, generation: v.generation, reasonCode: v.reasonCode, policyVersion: v.policyVersion,
   };
+  if (outcome === "REPLY" && "streamed" in v) {
+    const streamed = v.streamed as Record<string, unknown> | undefined;
+    if ("audio" in v || !streamed || typeof streamed !== "object" || typeof streamed.chunks !== "number" ||
+        !Number.isSafeInteger(streamed.chunks) || streamed.chunks < 1 || streamed.chunks > VOICE_CHUNK_COUNT_LIMIT) return null;
+    return { ...base, outcome, ...VOICE_TURN_OUTCOMES.REPLY, streamed: { chunks: streamed.chunks } };
+  }
   if (outcome === "REPLY") {
     const a = v.audio as Record<string, unknown> | undefined;
     if (!a || typeof a !== "object" || a.format !== "pcm16" || a.sampleRate !== 24000 || typeof a.data !== "string" ||
@@ -236,4 +251,51 @@ export function parseVoiceTurnSafetyEvent(value: unknown): VoiceTurnSafetyEvent 
   }
   if ("audio" in v || "reply" in v) return null;
   return { ...base, outcome, ...rule } as VoiceTurnSafetyEvent;
+}
+
+/* ----------------------------------------------------------------------------------------------------------
+ * Streamed voice replies.
+ *
+ * When the relay streams a reply, each piece of audio is released only after the reply text it can contain has
+ * passed the output policy (see CheckedAudioGate in voice-core). Pieces arrive in order, numbered from 0, before
+ * the turn's REPLY outcome, which states how many were sent. A client plays them back to back, ignores pieces
+ * for any other turn, and treats the reply as fully heard only after the last piece has played.
+ * ---------------------------------------------------------------------------------------------------------- */
+export const VOICE_CHUNK_CONTRACT = "mindguard.voice-reply-chunk/v1" as const;
+/** Base64 PCM16 limit for one streamed piece (about 2 s of audio). */
+export const VOICE_CHUNK_LIMIT = 200000;
+/** Upper bound on pieces in one reply. */
+export const VOICE_CHUNK_COUNT_LIMIT = 10000;
+
+export interface VoiceReplyChunk {
+  contract: typeof VOICE_CHUNK_CONTRACT;
+  sessionId: string;
+  turnId: string;
+  generation: number;
+  /** 0 for the first piece of a reply, then 1, 2, ... */
+  sequence: number;
+  audio: ApprovedVoiceAudio;
+}
+
+export function voiceReplyChunk(ref: VoiceTurnRef, sequence: number, audio: string): VoiceReplyChunk {
+  return {
+    contract: VOICE_CHUNK_CONTRACT, sessionId: ref.sessionId, turnId: ref.turnId, generation: ref.generation,
+    sequence, audio: { format: "pcm16", sampleRate: 24000, data: audio },
+  };
+}
+
+export function parseVoiceReplyChunk(value: unknown): VoiceReplyChunk | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (v.contract !== VOICE_CHUNK_CONTRACT || !text(v.sessionId) || !text(v.turnId)) return null;
+  if (typeof v.generation !== "number" || !Number.isSafeInteger(v.generation) || v.generation < 1) return null;
+  if (typeof v.sequence !== "number" || !Number.isSafeInteger(v.sequence) || v.sequence < 0 ||
+      v.sequence >= VOICE_CHUNK_COUNT_LIMIT) return null;
+  const a = v.audio as Record<string, unknown> | undefined;
+  if (!a || typeof a !== "object" || a.format !== "pcm16" || a.sampleRate !== 24000 || typeof a.data !== "string" ||
+      !a.data.length || a.data.length > VOICE_CHUNK_LIMIT || a.data.length % 4 || !base64.test(a.data)) return null;
+  return {
+    contract: VOICE_CHUNK_CONTRACT, sessionId: v.sessionId, turnId: v.turnId, generation: v.generation,
+    sequence: v.sequence, audio: { format: "pcm16", sampleRate: 24000, data: a.data },
+  };
 }

@@ -26,6 +26,9 @@ export class VoiceAudio implements VoiceAudioPort {
   private recorder: AudioWorkletNode | null = null;
   private playback: AudioBufferSourceNode | null = null;
   private finishPlayback: (() => void) | null = null;
+  private queued: AudioBufferSourceNode[] = [];
+  private queueEnd = 0;
+  private queueDrained: (() => void) | null = null;
   private level = new PlaybackLevel();
   private revision = 0;
   private moduleLoading: Promise<void> | null = null;
@@ -76,7 +79,7 @@ export class VoiceAudio implements VoiceAudioPort {
     const detector = new SpeechActivity();
     recorder.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
       if (revision !== this.revision || recorder !== this.recorder) return;
-      if (detector.accept(data, this.playback !== null)) onSpeech();
+      if (detector.accept(data, this.playback !== null || this.queued.length > 0)) onSpeech();
       onAudio(encodePcm16(data));
     };
     recorder.onprocessorerror = () => this.failure("MICROPHONE_FAILED");
@@ -125,10 +128,46 @@ export class VoiceAudio implements VoiceAudioPort {
       source.start();
     });
   }
+  /** Streamed replies: plays one checked piece right after the previous one, without a gap. */
+  queueApprovedAudio(audio: string, sampleRate: number) {
+    const context = this.context;
+    if (!context || context.state !== "running") throw new Error("AUDIO_PLAYBACK_UNAVAILABLE");
+    if (this.playback) this.stopPlayback();
+    const samples = decodePcm16(audio);
+    const buffer = context.createBuffer(1, samples.length, sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    // A short lead before the first piece absorbs network jitter between pieces.
+    const startAt = Math.max(context.currentTime + (this.queued.length ? 0.01 : 0.08), this.queueEnd);
+    this.queueEnd = startAt + buffer.duration;
+    this.queued.push(source);
+    this.level.add(samples, sampleRate, startAt);
+    source.onended = () => {
+      source.disconnect();
+      this.queued = this.queued.filter((value) => value !== source);
+      if (this.queued.length) return;
+      this.level.stop();
+      this.queueDrained?.();
+      this.queueDrained = null;
+    };
+    source.start(startAt);
+  }
+  /** Resolves once every queued piece has played, or playback was stopped. */
+  finishQueuedAudio() {
+    if (!this.queued.length) return Promise.resolve();
+    return new Promise<void>((resolve) => { this.queueDrained = resolve; });
+  }
   stopPlayback() {
     const source = this.playback;
     this.playback = null;
     if (source) { source.onended = null; source.stop(); source.disconnect(); }
+    for (const queued of this.queued) { queued.onended = null; queued.stop(); queued.disconnect(); }
+    this.queued = [];
+    this.queueEnd = 0;
+    this.queueDrained?.();
+    this.queueDrained = null;
     this.level.stop();
     this.finishPlayback?.();
     this.finishPlayback = null;

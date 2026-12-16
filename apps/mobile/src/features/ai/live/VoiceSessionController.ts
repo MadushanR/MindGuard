@@ -1,4 +1,4 @@
-import { parseVoiceTurnSafetyEvent } from "@mindguard/contracts";
+import { parseVoiceReplyChunk, parseVoiceTurnSafetyEvent } from "@mindguard/contracts";
 
 /** Live voice application boundary. Audio and transport implementations are injected. */
 export type LiveVoiceState =
@@ -20,6 +20,10 @@ export interface VoiceAudioPort {
   ): Promise<void>;
   stopCapture(): void;
   playApprovedReply(pcm16Base64: string, sampleRate: number): Promise<void>;
+  /** Streamed replies: plays one checked piece right after the previous one. */
+  queueApprovedAudio(pcm16Base64: string, sampleRate: number): void;
+  /** Resolves once every queued piece has played, or playback was stopped. */
+  finishQueuedAudio(): Promise<void>;
   stopPlayback(): void;
   /** Loudness of the reply now playing, for display only. */
   outputLevel?(): number;
@@ -65,6 +69,8 @@ export class VoiceSessionController {
   private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   private latestGeneration = -1;
   private playingTurn: Turn | null = null;
+  /** The streamed reply being received: its turn, pieces queued so far, and whether its REPLY has arrived. */
+  private streaming: { turn: Turn; pieces: number; closed: boolean } | null = null;
   private capturePending: Promise<void> | null = null;
   private remoteCleanup: Promise<void> = Promise.resolve();
   private contextReset = false;
@@ -258,6 +264,7 @@ export class VoiceSessionController {
       this.audio.stopPlayback();
       this.latestGeneration = event.generation as number;
       this.playingTurn = null;
+      this.streaming = null;
       if (!this.sessionId) return false;
       this.currentTurn = {
         sessionId: this.sessionId,
@@ -265,6 +272,22 @@ export class VoiceSessionController {
         generation: event.generation as number,
       };
       this.publish("listening");
+    } else if (event.type === "reply.audio") {
+      // A checked piece of a streamed reply. Pieces for any other turn, or out of order, are never played.
+      const chunk = parseVoiceReplyChunk(event.event);
+      if (!chunk) throw new Error("INVALID_SERVER_EVENT");
+      const turn = this.currentTurn;
+      if (!turn || this.muted || chunk.sessionId !== this.sessionId || chunk.turnId !== turn.turnId ||
+          chunk.generation !== turn.generation) return false;
+      if (chunk.sequence === 0 && this.streaming?.turn !== turn) {
+        this.streaming = { turn, pieces: 0, closed: false };
+        this.playingTurn = turn;
+        this.publish("speaking");
+      }
+      const stream = this.streaming;
+      if (!stream || stream.turn !== turn || stream.closed || chunk.sequence !== stream.pieces) return false;
+      stream.pieces++;
+      this.audio.queueApprovedAudio(chunk.audio.data, chunk.audio.sampleRate);
     } else if (event.type === "turn.outcome") {
       // PMP-193: one versioned outcome per completed voice turn.
       const outcome = parseVoiceTurnSafetyEvent(event.event);
@@ -292,10 +315,18 @@ export class VoiceSessionController {
         outcome.generation !== turn.generation
       )
         return false;
-      if (this.playingTurn === turn) return false;
-      this.publish("speaking");
-      this.playingTurn = turn;
-      await this.audio.playApprovedReply(outcome.audio.data, outcome.audio.sampleRate);
+      if (outcome.streamed) {
+        // Acknowledged only when every counted piece arrived and has played.
+        const stream = this.streaming;
+        if (!stream || stream.turn !== turn || stream.closed || stream.pieces !== outcome.streamed.chunks) return false;
+        stream.closed = true;
+        await this.audio.finishQueuedAudio();
+      } else {
+        if (this.playingTurn === turn) return false;
+        this.publish("speaking");
+        this.playingTurn = turn;
+        await this.audio.playApprovedReply(outcome.audio.data, outcome.audio.sampleRate);
+      }
       if (epoch !== this.epoch || this.currentTurn !== turn || this.muted)
         return false;
       this.send({ type: "playback.completed", turnId: turn.turnId });
@@ -402,6 +433,7 @@ export class VoiceSessionController {
     this.currentTurn = null;
     this.latestGeneration = -1;
     this.playingTurn = null;
+    this.streaming = null;
     this.capturePending = null;
     if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
     this.recoveryTimer = null;

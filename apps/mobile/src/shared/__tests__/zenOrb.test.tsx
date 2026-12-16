@@ -81,6 +81,14 @@ describe("playback loudness", () => {
     meter.stop();
     expect(meter.at(10.02)).toBe(0);
   });
+  test("a streamed reply's pieces are followed one after another", () => {
+    const meter = new PlaybackLevel();
+    meter.add(new Float32Array(2400).fill(0.2), 24000, 10);
+    meter.add(new Float32Array(2400).fill(0.4), 24000, 10.1);
+    expect(meter.at(10.02)).toBeCloseTo(0.2);
+    expect(meter.at(10.12)).toBeCloseTo(0.4);
+    expect(meter.at(10.25)).toBe(0);
+  });
 });
 
 describe("ZenOrb while Zen speaks", () => {

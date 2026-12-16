@@ -13,6 +13,9 @@ import {
   ConversationSafetyPolicy,
   VoiceError,
   processVoiceTurn,
+  processStreamingVoiceTurn,
+  voiceReplyChunk,
+  voiceStreamedReplyEvent,
   textDecisionEvent,
   textProviderFailureEvent,
   textReplyEvent,
@@ -47,6 +50,11 @@ const required = [
   "ALLOWED_ORIGINS",
 ];
 const missing = required.filter((k) => !process.env[k]);
+/**
+ * Streamed voice replies: each piece of audio is sent as soon as the reply text it can contain has passed the
+ * output policy, so Zen starts speaking about a second sooner. VOICE_STREAMING=false sends whole replies instead.
+ */
+const streamVoiceReplies = process.env.VOICE_STREAMING !== "false";
 /** PMP-258: the existing default voice, used when an account has not chosen one. */
 const defaultVoice: ZenVoice = isZenVoice(process.env.OPENAI_VOICE) ? process.env.OPENAI_VOICE : DEFAULT_ZEN_VOICE;
 /** A fake Realtime endpoint for automated tests. Ignored unless local demo mode is on and it is a loopback URL. */
@@ -603,6 +611,33 @@ wss.on("connection", (ws, request) => {
               const current = state;
               const generation = current.session.turnGeneration;
               abort = new AbortController();
+              if (streamVoiceReplies) {
+                let sequence = 0;
+                const streamed = await processStreamingVoiceTurn({
+                  session: current.session,
+                  generation,
+                  turn: { sessionId: current.session.id, turnId: itemId, transcript: text, completed: true, interrupted: false },
+                  policy: policy!,
+                  access: { check: () => access!.check(current.principal.owner, tokenExpiresAt) },
+                  provider: provider!,
+                  context: current.context,
+                  signal: abort.signal,
+                  release: (audio) => {
+                    if (activeTurn !== turn) return;
+                    // Re-encoded so the client always receives canonical, padded base64.
+                    send({ type: "reply.audio", event: voiceReplyChunk(turn, sequence++, Buffer.from(audio, "base64").toString("base64")) });
+                  },
+                });
+                if (!current.session.isCurrent(itemId, generation) || activeTurn !== turn) return;
+                if (!streamed.candidate) {
+                  activeTurn = undefined;
+                  outcome(voiceDecisionEvent(turn, streamed.decision));
+                  return;
+                }
+                pendingDelivery = { turnId: itemId, generation, transcript: text, reply: streamed.candidate.transcript };
+                outcome(voiceStreamedReplyEvent(turn, sequence, streamed.decision.reasonCode));
+                return;
+              }
               const result = await processVoiceTurn({
                 session: current.session,
                 generation,
