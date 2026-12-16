@@ -66,6 +66,9 @@ test("standalone chat requests text and accepts only a completed matching assist
   assert.equal(request.response.conversation, "none");
   assert.equal(request.response.input[0].content[0].text, "Previous reply");
   assert.equal(request.response.input[1].content[0].text, "Second question");
+  assert.equal(request.response.input.length, 3);
+  assert.equal(request.response.input[2].role, "system");
+  assert.match(request.response.input[2].content[0].text, /English only/);
   h.send({ type: "response.created", response: { id: "chat-reply", metadata: request.response.metadata } });
   h.send({ type: "response.output_text.delta", response_id: "chat-reply", delta: "Unapproved partial text" });
   h.send({ type: "response.done", response: { id: "other-reply", status: "completed" } });
@@ -77,6 +80,19 @@ test("standalone chat requests text and accepts only a completed matching assist
     }],
   } });
   assert.deepEqual(await result, { responseId: "chat-reply", audio: "", transcript: "Complete reply" });
+});
+test("voice sessions recognise and reply in English only, in a spoken style", async (t) => {
+  const h = await harness(t);
+  const config = (await h.until("session.update")).session;
+  assert.equal(config.audio.input.transcription.language, "en");
+  assert.match(config.instructions, /English only/);
+  assert.match(config.instructions, /speaking out loud/);
+});
+test("text chat replies in English only without the spoken style", async (t) => {
+  const h = await harness(t, "text");
+  const config = (await h.until("session.update")).session;
+  assert.match(config.instructions, /English only/);
+  assert.doesNotMatch(config.instructions, /speaking out loud/);
 });
 test("provider VAD does not automatically generate responses", async (t) => {
   const h = await harness(t);

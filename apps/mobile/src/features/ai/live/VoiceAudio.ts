@@ -57,7 +57,7 @@ export class VoiceAudio implements VoiceAudioPort {
     const result = recorder.onAudioReady({ sampleRate: 24000, bufferLength: 2400, channelCount: 1 }, ({ buffer }) => {
       if (revision !== this.revision || recorder !== this.recorder) return;
       const samples = buffer.getChannelData(0);
-      if (detector.accept(samples)) onSpeech();
+      if (detector.accept(samples, this.playback !== null)) onSpeech();
       onAudio(encodePcm16(samples));
     });
     if (result.status === "error") throw new Error("MICROPHONE_FAILED");

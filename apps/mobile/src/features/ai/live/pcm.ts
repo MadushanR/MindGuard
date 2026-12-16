@@ -36,20 +36,32 @@ export function decodePcm16(value: string): Float32Array<ArrayBuffer> {
   return samples;
 }
 
-/** Local interruption aid only; this never authorizes generation or safety routing. */
+/**
+ * Local interruption aid only; this never authorizes generation or safety routing.
+ * Learns the room's background level and reports speech only after about 0.4 s of sound clearly above it
+ * (4 of the last 6 100 ms frames), so coughs, clicks, taps, doors and short bursts of Zen's own echo
+ * do not count. `strict` raises the bar while Zen is playing, when echo can leak into the microphone.
+ */
 export class SpeechActivity {
-  private activeFrames = 0;
+  private floor = 0.01;
+  private recent: boolean[] = [];
   private speaking = false;
-  accept(samples: Float32Array): boolean {
+  accept(samples: Float32Array, strict = false): boolean {
     let energy = 0;
     for (const sample of samples) energy += sample * sample;
-    const loud = Math.sqrt(energy / Math.max(1, samples.length)) > 0.035;
-    this.activeFrames = loud ? this.activeFrames + 1 : 0;
-    if (!loud) this.speaking = false;
-    if (this.activeFrames >= 2 && !this.speaking) {
-      this.speaking = true;
-      return true;
+    const level = Math.sqrt(energy / Math.max(1, samples.length));
+    const threshold = Math.max(strict ? 0.06 : 0.035, this.floor * (strict ? 4 : 3));
+    const loud = level > threshold;
+    // Quiet frames track the background quickly; loud ones only very slowly, so speech does not raise the bar.
+    this.floor += (level - this.floor) * (loud ? 0.005 : level < this.floor ? 0.5 : 0.05);
+    this.recent.push(loud);
+    if (this.recent.length > 6) this.recent.shift();
+    if (this.recent.filter(Boolean).length < 4) {
+      if (!this.recent.slice(-3).some(Boolean)) this.speaking = false;
+      return false;
     }
-    return false;
+    if (this.speaking) return false;
+    this.speaking = true;
+    return true;
   }
 }

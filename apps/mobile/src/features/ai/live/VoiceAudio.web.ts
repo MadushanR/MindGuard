@@ -76,7 +76,7 @@ export class VoiceAudio implements VoiceAudioPort {
     const detector = new SpeechActivity();
     recorder.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
       if (revision !== this.revision || recorder !== this.recorder) return;
-      if (detector.accept(data)) onSpeech();
+      if (detector.accept(data, this.playback !== null)) onSpeech();
       onAudio(encodePcm16(data));
     };
     recorder.onprocessorerror = () => this.failure("MICROPHONE_FAILED");

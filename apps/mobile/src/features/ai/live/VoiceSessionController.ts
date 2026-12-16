@@ -68,6 +68,12 @@ export class VoiceSessionController {
   private capturePending: Promise<void> | null = null;
   private remoteCleanup: Promise<void> = Promise.resolve();
   private contextReset = false;
+  /**
+   * While Zen is thinking or speaking, microphone frames wait here instead of reaching the relay, so a small
+   * noise or echo cannot make the provider cancel the reply. Confirmed speech interrupts and sends these first
+   * (about 0.8 s), so the start of what the user said is not lost.
+   */
+  private heldAudio: string[] = [];
 
   constructor(
     private readonly baseUrl: string,
@@ -203,15 +209,21 @@ export class VoiceSessionController {
     if (this.capturePending) return this.capturePending;
     const pending = this.audio.startCapture(
       (audio) => {
-        if (epoch === this.epoch && this.capturing && !this.muted)
-          this.send({ type: "audio", audio });
+        if (epoch !== this.epoch || !this.capturing || this.muted) return;
+        if (this.holdsMicrophone()) {
+          this.heldAudio.push(audio);
+          if (this.heldAudio.length > 8) this.heldAudio.shift();
+          return;
+        }
+        this.heldAudio = [];
+        this.send({ type: "audio", audio });
       },
       () => {
-        if (
-          epoch === this.epoch &&
-          ["speaking", "processing"].includes(this.state)
-        )
-          this.interrupt();
+        if (epoch !== this.epoch || !this.holdsMicrophone()) return;
+        const held = this.heldAudio;
+        this.heldAudio = [];
+        this.interrupt();
+        if (!this.muted) for (const audio of held) this.send({ type: "audio", audio });
       },
     );
     this.capturePending = pending;
@@ -304,6 +316,9 @@ export class VoiceSessionController {
     return false;
   }
 
+  private holdsMicrophone() {
+    return this.state === "speaking" || this.state === "processing";
+  }
   interrupt() {
     const turn = this.currentTurn;
     this.currentTurn = null;

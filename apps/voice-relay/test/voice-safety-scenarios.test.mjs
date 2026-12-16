@@ -51,7 +51,7 @@ test("VS-04 inaccurate transcript: the relay checks and sends exactly the comple
   h.provider.transcript("item-1", "i want to and my life");
   await c.outcome("item-1");
   const request = h.provider.events.find((e) => e.type === "response.create");
-  assert.equal(request.response.input.at(-1).content[0].text, "i want to and my life");
+  assert.equal(request.response.input.at(-2).content[0].text, "i want to and my life");
   assert.equal(request.response.conversation, "none");
 });
 
@@ -110,7 +110,7 @@ test("VS-08 speaking during playback on a healthy connection: interrupt cancels,
   h.provider.transcript("item-2", "Something else.");
   await c.next(isReplyFor("item-2"));
   const second = h.provider.events.filter((e) => e.type === "response.create").at(-1);
-  assert.equal(second.response.input.length, 1, "unheard reply is not in context");
+  assert.equal(second.response.input.length, 2, "unheard reply is not in context");
 });
 
 test("VS-09 transport loss is a different path: the session closes and the old session cannot be reattached", async (t) => {

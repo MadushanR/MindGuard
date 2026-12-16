@@ -190,6 +190,44 @@ api.put("/preferences", async (req: AuthRequest, res, next) => {
     res.json({ voice, defaultVoice });
   } catch (error) { next(error); }
 });
+/**
+ * A short preview of each Zen voice for the picker, spoken by the same Realtime model and voice the
+ * conversation uses. The sentence is fixed (no user data), so it needs no consent; each voice is generated
+ * once per relay process and cached, so previews cost almost nothing.
+ */
+const voiceSampleText = "Hi, I'm Zen. I'm here to listen whenever you want to talk. How are you feeling today?";
+const voiceSamples = new Map<ZenVoice, Promise<string>>();
+const voiceSample = (voice: ZenVoice) => {
+  let sample = voiceSamples.get(voice);
+  if (!sample) {
+    sample = (async () => {
+      const adapter = new OpenAIConversationAdapter({
+        key: process.env.OPENAI_API_KEY!, model: process.env.OPENAI_REALTIME_MODEL!,
+        transcriptionModel: process.env.OPENAI_TRANSCRIPTION_MODEL!, voice,
+        timeoutMs: 30000, maxAudioBytes: 1440000, baseUrl: realtimeBaseUrl,
+      });
+      adapter.on("failure", () => adapter.cancelPendingReply("PROVIDER_FAILURE"));
+      try {
+        await adapter.openControlledVoice("audio");
+        return (await adapter.requestSpokenSample(voiceSampleText, AbortSignal.timeout(30000))).audio;
+      } finally { adapter.close(); }
+    })();
+    voiceSamples.set(voice, sample);
+    // A failed preview is retried on the next request instead of being cached.
+    sample.catch(() => { if (voiceSamples.get(voice) === sample) voiceSamples.delete(voice); });
+  }
+  return sample;
+};
+api.get("/voices/:voice/sample", async (req: AuthRequest, res) => {
+  const voice = req.params.voice;
+  if (!isZenVoice(voice)) return res.status(400).json({ code: "INVALID_VOICE" });
+  if (missing.length) return res.status(503).json({ code: "SERVICE_NOT_CONFIGURED" });
+  try {
+    res.json({ voice, sampleRate: 24000, audio: await voiceSample(voice) });
+  } catch {
+    res.status(503).json({ code: "VOICE_SAMPLE_UNAVAILABLE" });
+  }
+});
 api.post("/sessions", async (req: AuthRequest, res, next) => {
   try {
     if (missing.length || !policy) return res.status(503).json({ code: "SERVICE_NOT_CONFIGURED" });
@@ -554,6 +592,13 @@ wss.on("connection", (ws, request) => {
                 return;
               const turn = activeTurn;
               if (turnTimer) clearTimeout(turnTimer);
+              // A background noise the provider took for speech comes back with no words. Nothing was said,
+              // so nothing is checked or generated: return to listening instead of ending the conversation.
+              if (typeof text !== "string" || !text.trim()) {
+                activeTurn = undefined;
+                send({ type: "state", state: "listening" });
+                return;
+              }
               // beginTurn is intentionally not called here: only the current speech event creates authority.
               const current = state;
               const generation = current.session.turnGeneration;

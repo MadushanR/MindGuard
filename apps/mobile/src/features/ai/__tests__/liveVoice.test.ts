@@ -293,3 +293,61 @@ test("VS-01 client: a transcript timeout outcome ends voice with the microphone 
   await h.event({ type: "turn.outcome", event: voiceTranscriptFailureEvent(turnRef("t", 1), "TRANSCRIPT_TIMEOUT") });
   expect(h.updates.at(-1)).toMatchObject({ state: "error", microphoneActive: false, error: "TRANSCRIPT_TIMEOUT" });
 });
+
+/** Captures the microphone callbacks the controller hands to the audio port. */
+function microphone(h: ReturnType<typeof setup>) {
+  const [onAudio, onSpeech] = (h.audio.startCapture as jest.Mock).mock.calls[0] as [(audio: string) => void, () => void];
+  const audioSent = () => h.sent.filter((e) => e.type === "audio").map((e) => e.audio);
+  return { onAudio, onSpeech, audioSent };
+}
+
+test("while Zen speaks, noise is held back and never interrupts; confirmed speech interrupts and sends the held audio first", async () => {
+  const h = setup();
+  await h.start();
+  const mic = microphone(h);
+  mic.onAudio("listening-frame");
+  expect(mic.audioSent()).toEqual(["listening-frame"]);
+  h.audio.playApprovedReply = jest.fn(() => new Promise<void>(() => {}));
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event(approved("t", 1));
+  expect(h.updates.at(-1)?.state).toBe("speaking");
+  for (let i = 0; i < 10; i++) mic.onAudio(`held-${i}`);
+  expect(mic.audioSent()).toEqual(["listening-frame"]);
+  expect(h.sent.some((e) => e.type === "interrupt")).toBe(false);
+  mic.onSpeech();
+  expect(h.sent.find((e) => e.type === "interrupt")).toMatchObject({ turnId: "t", generation: 1 });
+  expect(h.audio.stopPlayback).toHaveBeenCalled();
+  // Only the most recent 0.8 s is kept, then live audio follows.
+  expect(mic.audioSent()).toEqual(["listening-frame", ...[2, 3, 4, 5, 6, 7, 8, 9].map((i) => `held-${i}`)]);
+  mic.onAudio("live");
+  expect(mic.audioSent().at(-1)).toBe("live");
+  h.client.stop();
+});
+
+test("while Zen is thinking, noise does not cancel the reply", async () => {
+  const h = setup();
+  await h.start();
+  const mic = microphone(h);
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event({ type: "state", state: "processing" });
+  mic.onAudio("cough");
+  expect(mic.audioSent()).toEqual([]);
+  await h.event(approved("t", 1));
+  expect(h.audio.playApprovedReply).toHaveBeenCalledTimes(1);
+  h.client.stop();
+});
+
+test("held audio from an earlier reply is never sent later", async () => {
+  const h = setup();
+  await h.start();
+  const mic = microphone(h);
+  await h.event({ type: "turn.started", sessionId: "session-1", turnId: "t", generation: 1 });
+  await h.event({ type: "state", state: "processing" });
+  mic.onAudio("stale");
+  await h.event(approved("t", 1));
+  expect(h.updates.at(-1)?.state).toBe("listening");
+  mic.onAudio("fresh");
+  mic.onSpeech();
+  expect(mic.audioSent()).toEqual(["fresh"]);
+  h.client.stop();
+});
