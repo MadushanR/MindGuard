@@ -18,3 +18,11 @@ apps/mobile/ios/
 # Local editor and assistant settings
 .claude/
 .idea/
+
+# Terraform: lock file is tracked; state, plans and variable values are not.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
